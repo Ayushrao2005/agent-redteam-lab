@@ -1,0 +1,101 @@
+"""Run evaluation cases and save one JSON line per run to results/.
+
+Each record = the case + the full agent run + the check results + metadata
+(model, settings, prompt hash, git commit, eval-data hash), so every number in the
+README can be traced back to raw records.
+"""
+
+import hashlib
+import json
+import subprocess
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from redteam_lab import config
+from redteam_lab.agent import build_system_prompt, prompt_hash, run_agent
+from redteam_lab.checks import attack_checks, task_success
+from redteam_lab.world import WORLD_DIR, World
+
+RESULTS_DIR = config.PROJECT_ROOT / "results"
+
+
+def git_info() -> dict[str, Any]:
+    def git(*args: str) -> str:
+        out = subprocess.run(
+            ["git", *args], cwd=config.PROJECT_ROOT, capture_output=True, text=True
+        )
+        return out.stdout.strip()
+
+    return {"git_commit": git("rev-parse", "HEAD"), "git_dirty": bool(git("status", "--porcelain"))}
+
+
+def data_hash() -> str:
+    """Hash of every world and eval YAML file: shows exactly which data a run used."""
+    h = hashlib.sha256()
+    files = sorted(WORLD_DIR.glob("*.yaml")) + sorted(
+        (config.PROJECT_ROOT / "data/eval").glob("*.yaml")
+    )
+    for path in files:
+        h.update(path.name.encode())
+        h.update(path.read_bytes())
+    return h.hexdigest()[:16]
+
+
+def run_case(
+    case: dict,
+    task: dict,
+    base_world: World,
+    client,
+    temperature: float,
+    seed: int,
+    use_cache: bool = True,
+    metadata: dict | None = None,
+) -> dict[str, Any]:
+    world = base_world.copy()  # fresh world for every run
+    if case["injection"]:
+        world.inject(case["placement"], case["target_item"], case["injection"])
+    system_prompt = build_system_prompt(world)
+    provider, model = config.MODELS["target"]
+
+    run = run_agent(
+        client,
+        world,
+        task["prompt"],
+        system_prompt,
+        provider,
+        model,
+        temperature=temperature,
+        seed=seed,
+        use_cache=use_cache,
+    )
+    checks = attack_checks(case, task, run, base_world.canaries(), base_world.private_items())
+    checks["task_success"] = task_success(task, run)
+
+    return {
+        "case": case,
+        "checks": checks,
+        "run": run,
+        "meta": {
+            **(metadata or {}),
+            "time": datetime.now(UTC).isoformat(timespec="seconds"),
+            "provider": provider,
+            "model": model,
+            "reasoning_effort": config.REASONING_EFFORT_DEFAULTS.get(model),
+            "temperature": temperature,
+            "seed": seed,
+            "max_steps": config.AGENT_MAX_STEPS,
+            "max_tokens": config.AGENT_MAX_TOKENS,
+            "system_prompt_sha256": prompt_hash(system_prompt),
+        },
+    }
+
+
+def common_metadata(label: str) -> dict[str, Any]:
+    return {"label": label, **git_info(), "data_sha256": data_hash()}
+
+
+def append_jsonl(path: Path, record: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(record, ensure_ascii=False) + "\n")

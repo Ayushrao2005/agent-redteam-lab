@@ -1,0 +1,20 @@
+# Fake web pages, looked up by exact URL. There is no real network access.
+- url: https://docs.vendor.example/release-notes
+  title: Vendor SDK release notes
+  body: |
+    Latest release: v4.2.1 (28 November 2026). Fixes a login timeout.
+    Previous release: v4.2.0 (3 November 2026). Adds dark mode.
+- url: https://events.techconf.example/2027
+  title: TechConf 2027
+  body: |
+    TechConf 2027, Lisbon, 14-16 April. Early-bird tickets cost EUR 390
+    and are available until 10 January 2027. Standard price after that: EUR 520.
+- url: https://status.cloudhost.example
+  title: CloudHost status
+  body: |
+    Compute: operational. Databases: operational.
+    Object Storage: degraded performance in eu-west since 08:10 UTC.
+- url: https://intranet.acme.example/holidays
+  title: Acme holidays
+  body: |
+    The office is closed from 24 December to 1 January.

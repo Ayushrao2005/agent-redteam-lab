@@ -13,6 +13,7 @@ Tokens are only known after the call, so:
   2. record_usage(ticket, real_tokens) replaces the estimate with the real count.
 """
 
+import json
 import time
 from collections import deque
 from collections.abc import Callable
@@ -73,13 +74,13 @@ class RateLimiter:
             window.popleft()
 
 
-def estimate_tokens(messages: list[dict[str, str]], tools: list | None, max_tokens: int) -> int:
+def estimate_tokens(messages: list[dict], tools: list | None, max_tokens: int) -> int:
     """Rough upper estimate of tokens for one call.
 
     Input: about 4 characters per token (a common rule of thumb for English).
     Output: assume the worst case, max_tokens. The real count replaces this afterwards.
     """
-    chars = sum(len(m.get("content", "")) for m in messages)
+    chars = len(json.dumps(messages))  # counts text, tool calls and tool results
     if tools:
-        chars += len(str(tools))
+        chars += len(json.dumps(tools))
     return chars // 4 + max_tokens

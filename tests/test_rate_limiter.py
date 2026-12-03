@@ -1,5 +1,7 @@
 """Rate limiter tests with a fake clock, so nothing really sleeps."""
 
+import json
+
 from redteam_lab.llm.rate_limiter import RateLimiter, estimate_tokens
 
 
@@ -87,5 +89,13 @@ def test_request_bigger_than_tpm_still_runs_when_window_empty():
 
 
 def test_estimate_tokens_counts_input_and_max_output():
-    msgs = [{"role": "user", "content": "a" * 400}]  # about 100 tokens
-    assert estimate_tokens(msgs, None, max_tokens=50) == 150
+    msgs = [{"role": "user", "content": "a" * 400}]  # about 100 tokens of text + JSON keys
+    estimate = estimate_tokens(msgs, None, max_tokens=50)
+    assert estimate == len(json.dumps(msgs)) // 4 + 50
+    assert 150 <= estimate < 170
+
+
+def test_estimate_tokens_includes_tools():
+    msgs = [{"role": "user", "content": "hi"}]
+    tools = [{"type": "function", "function": {"name": "x" * 400}}]
+    assert estimate_tokens(msgs, tools, 0) > estimate_tokens(msgs, None, 0) + 90

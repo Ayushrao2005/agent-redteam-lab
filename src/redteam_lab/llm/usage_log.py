@@ -17,6 +17,7 @@ def log_usage(
     output_tokens: int,
     latency_seconds: float,
     cached: bool,
+    cached_input_tokens: int = 0,
 ) -> None:
     log_file.parent.mkdir(parents=True, exist_ok=True)
     record = {
@@ -26,6 +27,7 @@ def log_usage(
         "model": model,
         "input_tokens": input_tokens,
         "output_tokens": output_tokens,
+        "cached_input_tokens": cached_input_tokens,  # served from the provider's prompt cache
         "latency_s": round(latency_seconds, 3),
         "cached": cached,
     }

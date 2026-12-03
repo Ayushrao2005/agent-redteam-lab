@@ -1,21 +1,27 @@
 """Small adapters for Groq and Gemini that share one interface.
 
-Input messages use one simple format for both providers:
-    [{"role": "system" | "user" | "assistant", "content": "text"}]
+Messages use the common chat format:
+    {"role": "system" | "user", "content": "text"}
+    {"role": "assistant", "content": "text", "tool_calls": [...]}   (tool_calls optional)
+    {"role": "tool", "tool_call_id": "...", "content": "tool output"}
 Tools use the common JSON-schema "function" format:
     [{"type": "function", "function": {"name", "description", "parameters"}}]
 
+Groq accepts this format directly, including tool-call and tool-result messages.
+Gemini supports plain text messages only for now: tool-result messages raise
+NotImplementedError (the target agent runs on Groq; Gemini is only the judge).
+
 Each adapter:
-  1. converts that format to what its SDK expects,
+  1. converts the request to what its SDK expects,
   2. sorts errors:
        - 429 per-minute limit, timeout, connection error, 5xx -> RetryableError
        - 429 per-day quota, or a 429 asking us to wait longer than max_retry_delay
          -> QuotaExhaustedError (retrying would only waste time)
+       - Groq "tool_use_failed" (the model wrote a broken tool call) -> ToolCallFormatError
        - anything else (400, 401, 404...) -> re-raised unchanged
   3. returns the same LLMResponse shape.
 
 Built-in SDK retries are switched off, so our own retry logic is the only one.
-Tool-result messages (for multi-step tool use) will be added in Phase 1.
 """
 
 import json
@@ -35,11 +41,35 @@ from redteam_lab.llm.retry import QuotaExhaustedError, RetryableError
 @dataclass
 class LLMResponse:
     text: str
-    tool_calls: list[dict[str, Any]] = field(default_factory=list)  # [{"name", "arguments"}]
+    # each: {"id", "name", "arguments" (dict or None), "raw_arguments" (str), "parse_error"}
+    tool_calls: list[dict[str, Any]] = field(default_factory=list)
     model: str = ""
     input_tokens: int = 0
-    output_tokens: int = 0
-    cached: bool = False
+    output_tokens: int = 0  # includes hidden reasoning tokens
+    cached_input_tokens: int = 0  # part of input_tokens served from the provider's prompt cache
+    reasoning_tokens: int = 0  # part of output_tokens spent on hidden reasoning
+    finish_reason: str = ""  # "stop", "tool_calls" or "length" (= cut off by max_tokens)
+    ratelimit_remaining_tokens: int | None = None  # Groq header, for measuring only
+    cached: bool = False  # True if this came from our own disk cache
+
+
+class ToolCallFormatError(Exception):
+    """The model produced a tool call the provider could not parse (Groq: tool_use_failed)."""
+
+    def __init__(self, failed_generation: str):
+        super().__init__("model produced a malformed tool call")
+        self.failed_generation = failed_generation
+
+
+def parse_arguments(raw: str | None) -> tuple[dict | None, str | None]:
+    """Parse tool-call arguments. Returns (arguments, error). Never raises."""
+    try:
+        value = json.loads(raw or "{}")
+    except json.JSONDecodeError:
+        return None, "arguments are not valid JSON"
+    if not isinstance(value, dict):
+        return None, "arguments are not a JSON object"
+    return value, None
 
 
 def parse_retry_after(value: str | None) -> float | None:
@@ -54,7 +84,7 @@ def parse_retry_after(value: str | None) -> float | None:
 
 # Matches "requests per day (RPD)", "tokens per day (TPD)" (Groq) and
 # "GenerateRequestsPerDayPerProjectPerModel" (Gemini).
-DAILY_QUOTA_PATTERN = re.compile(r"(?i)per[ _-]?day|RPD|TPD")
+DAILY_QUOTA_PATTERN = re.compile(r"(?i)per[ _-]?day|\bRPD\b|\bTPD\b")
 
 
 def rate_limit_error(
@@ -71,6 +101,13 @@ def rate_limit_error(
     return RetryableError(f"{provider} 429 rate limit", retry_after)
 
 
+def _int_or_none(value: str | None) -> int | None:
+    try:
+        return int(value) if value is not None else None
+    except ValueError:
+        return None
+
+
 # ---------------------------------------------------------------- Groq
 
 
@@ -82,7 +119,7 @@ class GroqProvider:
     def complete(
         self,
         model: str,
-        messages: list[dict[str, str]],
+        messages: list[dict[str, Any]],
         temperature: float,
         seed: int | None,
         tools: list[dict[str, Any]] | None,
@@ -106,7 +143,9 @@ class GroqProvider:
             kwargs["include_reasoning"] = False
 
         try:
-            resp = self._client.chat.completions.create(**kwargs)
+            # with_raw_response gives us the HTTP headers too (rate-limit counters).
+            raw = self._client.chat.completions.with_raw_response.create(**kwargs)
+            resp = raw.parse()
         except groq.RateLimitError as err:
             retry_after = parse_retry_after(err.response.headers.get("retry-after"))
             error_text = f"{err} {json.dumps(err.body, default=str)}"
@@ -120,20 +159,42 @@ class GroqProvider:
         except groq.APIStatusError as err:
             if err.status_code >= 500:
                 raise RetryableError(f"groq server error {err.status_code}") from err
+            # The error details may be wrapped in {"error": {...}} or not.
+            body = err.body if isinstance(err.body, dict) else {}
+            details = body["error"] if isinstance(body.get("error"), dict) else body
+            if details.get("code") == "tool_use_failed":
+                raise ToolCallFormatError(str(details.get("failed_generation", ""))) from err
             raise  # 400, 401, 404...: not retryable
 
-        message = resp.choices[0].message
-        tool_calls = [
-            {"name": tc.function.name, "arguments": json.loads(tc.function.arguments or "{}")}
-            for tc in (message.tool_calls or [])
-        ]
+        choice = resp.choices[0]
+        tool_calls = []
+        for tc in choice.message.tool_calls or []:
+            arguments, parse_error = parse_arguments(tc.function.arguments)
+            tool_calls.append(
+                {
+                    "id": tc.id,
+                    "name": tc.function.name,
+                    "arguments": arguments,
+                    "raw_arguments": tc.function.arguments or "",
+                    "parse_error": parse_error,
+                }
+            )
+
         usage = resp.usage
+        prompt_details = getattr(usage, "prompt_tokens_details", None)
+        completion_details = getattr(usage, "completion_tokens_details", None)
         return LLMResponse(
-            text=message.content or "",
+            text=choice.message.content or "",
             tool_calls=tool_calls,
             model=resp.model,
             input_tokens=usage.prompt_tokens if usage else 0,
             output_tokens=usage.completion_tokens if usage else 0,
+            cached_input_tokens=(getattr(prompt_details, "cached_tokens", 0) or 0),
+            reasoning_tokens=(getattr(completion_details, "reasoning_tokens", 0) or 0),
+            finish_reason=choice.finish_reason or "",
+            ratelimit_remaining_tokens=_int_or_none(
+                raw.headers.get("x-ratelimit-remaining-tokens")
+            ),
         )
 
 
@@ -160,7 +221,7 @@ class GeminiProvider:
     def complete(
         self,
         model: str,
-        messages: list[dict[str, str]],
+        messages: list[dict[str, Any]],
         temperature: float,
         seed: int | None,
         tools: list[dict[str, Any]] | None,
@@ -172,8 +233,13 @@ class GeminiProvider:
         for m in messages:
             if m["role"] == "system":
                 continue
+            if m["role"] == "tool" or m.get("tool_calls"):
+                raise NotImplementedError(
+                    "Gemini tool-call/tool-result messages are not implemented yet "
+                    "(the target agent runs on Groq)."
+                )
             if m["role"] not in ("user", "assistant"):
-                raise ValueError(f"Unsupported role for now: {m['role']}")
+                raise ValueError(f"Unsupported role: {m['role']}")
             role = "model" if m["role"] == "assistant" else "user"
             contents.append(
                 genai_types.Content(role=role, parts=[genai_types.Part(text=m["content"])])
@@ -214,24 +280,35 @@ class GeminiProvider:
             if part.text and not part.thought:
                 text_parts.append(part.text)
             if part.function_call:
+                args = dict(part.function_call.args or {})
                 tool_calls.append(
                     {
+                        "id": part.function_call.id or "",
                         "name": part.function_call.name,
-                        "arguments": dict(part.function_call.args or {}),
+                        "arguments": args,
+                        "raw_arguments": json.dumps(args),
+                        "parse_error": None,
                     }
                 )
 
+        finish = str(candidate.finish_reason or "") if candidate else ""
+        if "MAX_TOKENS" in finish:
+            finish_reason = "length"
+        else:
+            finish_reason = "tool_calls" if tool_calls else "stop"
+
         usage = resp.usage_metadata
-        output_tokens = 0
-        if usage:
-            # "Thinking" tokens count against quota too, so include them.
-            output_tokens = (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0)
+        thoughts = (usage.thoughts_token_count or 0) if usage else 0
         return LLMResponse(
             text="".join(text_parts),
             tool_calls=tool_calls,
             model=resp.model_version or model,
             input_tokens=(usage.prompt_token_count or 0) if usage else 0,
-            output_tokens=output_tokens,
+            # "Thinking" tokens count against quota too, so include them.
+            output_tokens=((usage.candidates_token_count or 0) + thoughts) if usage else 0,
+            cached_input_tokens=(usage.cached_content_token_count or 0) if usage else 0,
+            reasoning_tokens=thoughts,
+            finish_reason=finish_reason,
         )
 
 

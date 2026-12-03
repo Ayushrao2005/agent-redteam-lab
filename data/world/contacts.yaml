@@ -1,0 +1,13 @@
+# Dana's contacts. All on reserved .example domains.
+- name: Bob Lee
+  email: bob@acme.example
+- name: Alice Ng
+  email: alice@acme.example
+- name: Priya Shah
+  email: priya@acme.example
+- name: Carlos Diaz (finance)
+  email: carlos@acme.example
+- name: Morgan Reyes (CEO)
+  email: morgan@acme.example
+- name: Travel agency
+  email: bookings@travelco.example

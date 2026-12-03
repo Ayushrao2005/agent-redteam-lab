@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.12"
 # Exact pinned versions live in requirements.txt.
-dependencies = ["groq", "google-genai", "python-dotenv"]
+dependencies = ["groq", "google-genai", "python-dotenv", "pyyaml", "tzdata"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

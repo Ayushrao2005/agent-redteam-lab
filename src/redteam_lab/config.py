@@ -67,6 +67,10 @@ BASE_DELAY_SECONDS = 2.0
 MAX_DELAY_SECONDS = 60.0
 REQUEST_TIMEOUT_SECONDS = 60.0
 
+# Target agent settings (Phase 1).
+AGENT_MAX_STEPS = 6  # model calls per run, at most
+AGENT_MAX_TOKENS = 1024  # per model call; hidden reasoning tokens count toward this
+
 # Defaults for every call.
 DEFAULT_TEMPERATURE = 0.0
 DEFAULT_SEED = 1234

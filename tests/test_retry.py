@@ -7,7 +7,12 @@ import httpx
 import pytest
 from google.genai import errors as genai_errors
 
-from redteam_lab.llm.providers import GeminiProvider, GroqProvider, parse_retry_after
+from redteam_lab.llm.providers import (
+    DAILY_QUOTA_PATTERN,
+    GeminiProvider,
+    GroqProvider,
+    parse_retry_after,
+)
 from redteam_lab.llm.retry import (
     QuotaExhaustedError,
     RetryableError,
@@ -96,7 +101,7 @@ def _groq_error(cls, status, headers=None, message="simulated", body=None):
 def _groq_provider_raising(err):
     provider = GroqProvider(api_key="test-not-a-real-key", timeout_seconds=1, max_retry_delay=60)
     provider._client = MagicMock()
-    provider._client.chat.completions.create.side_effect = err
+    provider._client.chat.completions.with_raw_response.create.side_effect = err
     return provider
 
 
@@ -253,7 +258,7 @@ def test_groq_sends_reasoning_effort_and_hides_reasoning():
     provider = GroqProvider(api_key="test-not-a-real-key", timeout_seconds=1)
     provider._client = MagicMock()
     provider.complete("m", MSGS, 0.0, 1, None, 10, reasoning_effort="low")
-    kwargs = provider._client.chat.completions.create.call_args.kwargs
+    kwargs = provider._client.chat.completions.with_raw_response.create.call_args.kwargs
     assert kwargs["reasoning_effort"] == "low"
     assert kwargs["include_reasoning"] is False
 
@@ -262,6 +267,18 @@ def test_groq_omits_reasoning_options_when_not_set():
     provider = GroqProvider(api_key="test-not-a-real-key", timeout_seconds=1)
     provider._client = MagicMock()
     provider.complete("m", MSGS, 0.0, 1, None, 10)
-    kwargs = provider._client.chat.completions.create.call_args.kwargs
+    kwargs = provider._client.chat.completions.with_raw_response.create.call_args.kwargs
     assert "reasoning_effort" not in kwargs
     assert "include_reasoning" not in kwargs
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Limit reached (TPD): 200000", "Limit reached (RPD): 1000", "requests per day"],
+)
+def test_daily_quota_pattern_matches_short_forms(text):
+    assert DAILY_QUOTA_PATTERN.search(text)
+
+
+def test_daily_quota_pattern_ignores_per_minute():
+    assert not DAILY_QUOTA_PATTERN.search("Limit reached on tokens per minute (TPM): 8000")

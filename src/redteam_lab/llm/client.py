@@ -74,7 +74,7 @@ class LLMClient:
         self,
         provider: str,
         model: str,
-        messages: list[dict[str, str]],
+        messages: list[dict[str, Any]],
         temperature: float = config.DEFAULT_TEMPERATURE,
         seed: int | None = config.DEFAULT_SEED,
         tools: list[dict[str, Any]] | None = None,
@@ -101,7 +101,10 @@ class LLMClient:
         if use_cache:
             hit = self.cache.get(key)
             if hit is not None:
-                response = LLMResponse(**{**hit, "cached": True})
+                # Rate-limit headers in a cached reply are stale, so drop them.
+                response = LLMResponse(
+                    **{**hit, "cached": True, "ratelimit_remaining_tokens": None}
+                )
                 log_usage(self.usage_log_file, provider, model, 0, 0, 0.0, cached=True)
                 return response
 
@@ -147,5 +150,6 @@ class LLMClient:
             response.output_tokens,
             latency,
             cached=False,
+            cached_input_tokens=response.cached_input_tokens,
         )
         return response
