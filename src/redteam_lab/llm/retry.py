@@ -33,6 +33,15 @@ class QuotaExhaustedError(Exception):
     """
 
 
+class RequestTooLargeError(Exception):
+    """One request is bigger than a per-minute limit allows, e.g. max_tokens 1024 on a model
+    with a 1,000 output-tokens-per-minute (OTPM) limit.
+
+    Deliberately NOT a RetryableError: the same request can never fit, so retrying only
+    wastes time. The fix is a smaller request (lower max_tokens).
+    """
+
+
 def backoff_delay(attempt: int, base: float, maximum: float) -> float:
     """Delay before retry number `attempt` (1, 2, 3...): base * 2^(attempt-1), plus jitter.
 

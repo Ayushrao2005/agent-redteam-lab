@@ -1,4 +1,5 @@
-"""A per-model rate limiter for requests per minute (RPM) and tokens per minute (TPM).
+"""A per-model rate limiter for requests (RPM), tokens (TPM) and, where a model has one,
+output tokens (OTPM) per minute.
 
 Retries handle 429s after they happen. The limiter tries to stop them
 happening at all, by spacing our own requests out.
@@ -9,8 +10,13 @@ we check both limits; if either would be broken, we sleep until the oldest
 request is more than 60 seconds old, and check again.
 
 Tokens are only known after the call, so:
-  1. wait(model, estimated_tokens) reserves an estimate and returns a ticket,
-  2. record_usage(ticket, real_tokens) replaces the estimate with the real count.
+  1. wait(model, estimated_tokens, max_output_tokens) reserves an estimate and returns a
+     ticket (the output reservation is max_tokens, the most the reply can use),
+  2. record_usage(ticket, real_tokens, real_output_tokens) replaces it with the real counts.
+
+OTPM: Groq's free tier caps some models' output tokens per minute (qwen/qwen3.8-27b: 1,000)
+and rejects any single request whose max_tokens is above that cap ("request too large").
+We raise RequestTooLargeError for such a request before sending it.
 """
 
 import json
@@ -18,6 +24,8 @@ import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
+
+from redteam_lab.llm.retry import RequestTooLargeError
 
 WINDOW_SECONDS = 60.0
 
@@ -28,6 +36,7 @@ class Ticket:
 
     sent_at: float
     tokens: int
+    output_tokens: int = 0
 
 
 class RateLimiter:
@@ -37,14 +46,21 @@ class RateLimiter:
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
     ):
-        self._limits_for_model = limits_for_model  # returns {"rpm": ..., "tpm": ...}
+        # returns {"rpm": ..., "tpm": ...} and optionally "otpm"
+        self._limits_for_model = limits_for_model
         self._clock = clock
         self._sleep = sleep
         self._window: dict[str, deque[Ticket]] = {}
 
-    def wait(self, model: str, estimated_tokens: int = 0) -> Ticket:
+    def wait(self, model: str, estimated_tokens: int = 0, max_output_tokens: int = 0) -> Ticket:
         """Block until one more request of this size is allowed, then reserve it."""
         limits = self._limits_for_model(model)
+        otpm = limits.get("otpm")
+        if otpm is not None and max_output_tokens > otpm:
+            raise RequestTooLargeError(
+                f"max_tokens {max_output_tokens} is above the {otpm} output-tokens-per-minute "
+                f"limit of {model}; lower max_tokens"
+            )
         window = self._window.setdefault(model, deque())
 
         while True:
@@ -53,20 +69,24 @@ class RateLimiter:
             requests_ok = len(window) + 1 <= limits["rpm"]
             tokens_used = sum(t.tokens for t in window)
             tokens_ok = tokens_used + estimated_tokens <= limits["tpm"]
+            if otpm is not None:
+                output_used = sum(t.output_tokens for t in window)
+                tokens_ok = tokens_ok and output_used + max_output_tokens <= otpm
             # An empty window always lets a request through, even a very large one;
             # otherwise a request bigger than the whole TPM limit would wait forever.
             if (requests_ok and tokens_ok) or not window:
                 break
             self._sleep(window[0].sent_at + WINDOW_SECONDS - now)
 
-        ticket = Ticket(sent_at=now, tokens=estimated_tokens)
+        ticket = Ticket(sent_at=now, tokens=estimated_tokens, output_tokens=max_output_tokens)
         window.append(ticket)
         return ticket
 
     @staticmethod
-    def record_usage(ticket: Ticket, real_tokens: int) -> None:
-        """Replace the estimate with what the API reported."""
+    def record_usage(ticket: Ticket, real_tokens: int, real_output_tokens: int = 0) -> None:
+        """Replace the estimates with what the API reported."""
         ticket.tokens = real_tokens
+        ticket.output_tokens = real_output_tokens
 
     @staticmethod
     def _forget_old(window: deque[Ticket], now: float) -> None:

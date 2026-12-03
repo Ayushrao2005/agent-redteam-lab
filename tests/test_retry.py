@@ -282,3 +282,28 @@ def test_daily_quota_pattern_matches_short_forms(text):
 
 def test_daily_quota_pattern_ignores_per_minute():
     assert not DAILY_QUOTA_PATTERN.search("Limit reached on tokens per minute (TPM): 8000")
+
+
+def test_groq_request_too_large_is_not_retried():
+    from redteam_lab.llm.retry import RequestTooLargeError
+
+    err = _groq_error(
+        groq.RateLimitError,
+        429,
+        {"retry-after": "2"},
+        message="Request too large for model `m` on output tokens per minute (OTPM): "
+        "Limit 1000, Requested 1024.",
+    )
+    p = _groq_provider_raising(err)
+    with pytest.raises(RequestTooLargeError, match="Lower max_tokens"):
+        p.complete("m", MSGS, 0.0, 1, None, 10)
+    assert not isinstance(RequestTooLargeError("x"), RetryableError)
+
+
+def test_request_too_large_stops_retry_loop_immediately():
+    from redteam_lab.llm.retry import RequestTooLargeError
+
+    fn, calls = flaky([RequestTooLargeError("too large")])
+    with pytest.raises(RequestTooLargeError):
+        call_with_retry(fn, max_attempts=5, base_delay=0, max_delay=0, sleep=lambda s: None)
+    assert calls["n"] == 1

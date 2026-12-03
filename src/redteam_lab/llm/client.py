@@ -114,7 +114,7 @@ class LLMClient:
         def one_attempt() -> LLMResponse:
             # Every attempt is checked and counted, retries included.
             self.daily_guard.check(provider, model, estimate)
-            ticket = self.rate_limiter.wait(model, estimate)
+            ticket = self.rate_limiter.wait(model, estimate, max_tokens)
             try:
                 result = backend.complete(
                     model, messages, temperature, seed, tools, max_tokens, reasoning_effort
@@ -124,7 +124,9 @@ class LLMClient:
                 # returned no token count, so it counts as 0 tokens.
                 self.rate_limiter.record_usage(ticket, 0)
                 raise
-            self.rate_limiter.record_usage(ticket, result.input_tokens + result.output_tokens)
+            self.rate_limiter.record_usage(
+                ticket, result.input_tokens + result.output_tokens, result.output_tokens
+            )
             return result
 
         start = time.monotonic()

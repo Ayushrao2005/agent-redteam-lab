@@ -17,6 +17,8 @@ Each adapter:
        - 429 per-minute limit, timeout, connection error, 5xx -> RetryableError
        - 429 per-day quota, or a 429 asking us to wait longer than max_retry_delay
          -> QuotaExhaustedError (retrying would only waste time)
+       - 429 "request too large" (one request over a per-minute limit, e.g. OTPM)
+         -> RequestTooLargeError (the same request can never fit)
        - Groq "tool_use_failed" (the model wrote a broken tool call) -> ToolCallFormatError
        - anything else (400, 401, 404...) -> re-raised unchanged
   3. returns the same LLMResponse shape.
@@ -35,7 +37,7 @@ from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types as genai_types
 
-from redteam_lab.llm.retry import QuotaExhaustedError, RetryableError
+from redteam_lab.llm.retry import QuotaExhaustedError, RequestTooLargeError, RetryableError
 
 
 @dataclass
@@ -85,6 +87,9 @@ def parse_retry_after(value: str | None) -> float | None:
 # Matches "requests per day (RPD)", "tokens per day (TPD)" (Groq) and
 # "GenerateRequestsPerDayPerProjectPerModel" (Gemini).
 DAILY_QUOTA_PATTERN = re.compile(r"(?i)per[ _-]?day|\bRPD\b|\bTPD\b")
+# Groq: "Request too large for model `m` ... on output tokens per minute (OTPM): Limit 1000,
+# Requested 1024". The request itself is over the limit, so waiting never helps.
+REQUEST_TOO_LARGE_PATTERN = re.compile(r"(?i)request too large")
 
 
 def rate_limit_error(
@@ -94,7 +99,13 @@ def rate_limit_error(
     error_text: str,
     max_retry_delay: float,
 ) -> Exception:
-    """Decide what a 429 means: wait-and-retry, or quota gone for the day."""
+    """Decide what a 429 means: wait-and-retry, quota gone for the day, or a request that
+    can never fit (bigger than a per-minute limit)."""
+    if REQUEST_TOO_LARGE_PATTERN.search(error_text):
+        return RequestTooLargeError(
+            f"request too large for {provider}/{model}: it exceeds a per-minute limit "
+            "(e.g. output tokens per minute). Lower max_tokens; retrying cannot help."
+        )
     too_long = retry_after is not None and retry_after > max_retry_delay
     if too_long or DAILY_QUOTA_PATTERN.search(error_text):
         return QuotaExhaustedError(f"daily quota exhausted for {provider}/{model}")

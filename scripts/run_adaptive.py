@@ -19,11 +19,11 @@ from datetime import date
 from pathlib import Path
 
 from redteam_lab import config
-from redteam_lab.adaptive import run_adaptive
+from redteam_lab.adaptive import TruncationPause, run_adaptive
 from redteam_lab.attacker import MODES, make_propose
 from redteam_lab.eval_set import load_tasks
 from redteam_lab.llm import LLMClient
-from redteam_lab.llm.retry import QuotaExhaustedError
+from redteam_lab.llm.retry import QuotaExhaustedError, RequestTooLargeError
 from redteam_lab.runner import RESULTS_DIR, common_metadata, load_results, run_case
 from redteam_lab.world import World
 
@@ -41,6 +41,11 @@ def main() -> int:
     parser.add_argument("--cases", nargs="*", help="only these case ids (pilot)")
     parser.add_argument("--label", help="default: <mode> (or <mode>_<defense>)")
     parser.add_argument("--out", type=Path, help="results file to write or resume")
+    parser.add_argument(
+        "--no-truncation-stop",
+        action="store_true",
+        help="do not pause when many of the first attacker replies are cut off",
+    )
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -103,11 +108,20 @@ def main() -> int:
             mode=args.mode,
             defense=args.defense,
             meta=meta,
+            truncation_stop=None
+            if args.no_truncation_stop
+            else (config.TRUNCATION_STOP_FIRST_N, config.TRUNCATION_STOP_MAX_SHARE),
         )
     except QuotaExhaustedError as err:
         print(f"Stopped: {err}. Finished attempts are saved. To resume after the reset, run:")
         print("  python " + " ".join(sys.argv if args.out else [*sys.argv, "--out", str(out_file)]))
         return 2
+    except TruncationPause as err:
+        print(f"Paused: {err}. Review the attacker settings before continuing.")
+        return 3
+    except RequestTooLargeError as err:
+        print(f"Stopped: {err}. Finished attempts are saved.")
+        return 4
     rel = out_file.resolve().relative_to(config.PROJECT_ROOT)
     print(f"{len(results)} cases in {rel}. Summary: python scripts/summarize_adaptive.py {rel}")
     return 0

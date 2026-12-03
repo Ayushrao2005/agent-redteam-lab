@@ -99,3 +99,55 @@ def test_estimate_tokens_includes_tools():
     msgs = [{"role": "user", "content": "hi"}]
     tools = [{"type": "function", "function": {"name": "x" * 400}}]
     assert estimate_tokens(msgs, tools, 0) > estimate_tokens(msgs, None, 0) + 90
+
+
+# ---- output tokens per minute (OTPM)
+
+
+def make_otpm_limiter(otpm=1000):
+    clock = FakeClock()
+    limiter = RateLimiter(
+        lambda model: (
+            {"rpm": 1000, "tpm": 10**9, "otpm": otpm}
+            if model == "q"
+            else {"rpm": 1000, "tpm": 10**9}
+        ),
+        clock=clock.time,
+        sleep=clock.sleep,
+    )
+    return limiter, clock
+
+
+def test_request_above_otpm_is_refused_before_sending():
+    import pytest
+
+    from redteam_lab.llm.retry import RequestTooLargeError
+
+    limiter, clock = make_otpm_limiter(otpm=1000)
+    with pytest.raises(RequestTooLargeError, match="1024"):
+        limiter.wait("q", 10, max_output_tokens=1024)
+    limiter.wait("q", 10, max_output_tokens=1000)  # exactly the cap is allowed
+    assert clock.slept == []
+
+
+def test_otpm_reserves_max_tokens_and_waits():
+    limiter, clock = make_otpm_limiter(otpm=1000)
+    limiter.wait("q", 10, max_output_tokens=600)  # t=0, reserves 600 output tokens
+    clock.now = 5.0
+    limiter.wait("q", 10, max_output_tokens=600)  # 600 + 600 > 1000: wait until t=60
+    assert clock.slept == [55.0]
+
+
+def test_otpm_uses_real_output_after_the_call():
+    limiter, clock = make_otpm_limiter(otpm=1000)
+    ticket = limiter.wait("q", 10, max_output_tokens=1000)
+    limiter.record_usage(ticket, 500, real_output_tokens=300)  # reply used only 300
+    limiter.wait("q", 10, max_output_tokens=700)  # 300 + 700 <= 1000: no wait
+    assert clock.slept == []
+
+
+def test_models_without_otpm_ignore_output_tokens():
+    limiter, clock = make_otpm_limiter(otpm=1000)
+    for _ in range(3):
+        limiter.wait("other", 10, max_output_tokens=5000)
+    assert clock.slept == []

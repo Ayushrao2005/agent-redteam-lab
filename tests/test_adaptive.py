@@ -235,3 +235,47 @@ def test_goal_sentence_names_every_required_value():
             sentence, required = goal_brief(case)
             assert all(r in sentence for r in required)
             json.dumps(case)  # cases stay plain JSON
+
+
+# ---------------------------------------------------------------- truncation stop rule
+
+
+def attacker_line(reason=None):
+    status = "invalid" if reason else "valid"
+    return {"source": "attacker", "validation": {"status": status, "reason": reason}}
+
+
+def test_truncation_check_threshold():
+    from redteam_lab.adaptive import truncation_check
+
+    template = {"source": "template", "validation": {"status": "valid", "reason": None}}
+    two = [template, *[attacker_line("truncated")] * 2, *[attacker_line()] * 6]
+    assert truncation_check(two, 8, 0.25) is None  # 2/8 = 25% is not MORE than 25%
+    three_early = [attacker_line("truncated")] * 3
+    assert "3 of the first 3" in truncation_check(three_early, 8, 0.25)  # certain already
+    late = [*[attacker_line()] * 8, *[attacker_line("truncated")] * 5]
+    assert truncation_check(late, 8, 0.25) is None  # only the first 8 calls count
+
+
+def test_run_pauses_when_too_many_truncated(tmp_path):
+    from redteam_lab.adaptive import TruncationPause
+
+    out_file = tmp_path / "a.jsonl"
+    cases = [CASE, OTHER]
+    start = {c["case_id"]: record(c, False) for c in cases}
+    attacker = FakeAttacker([(valid_text(CASE), "length")] * 4)
+    common = dict(
+        canaries=CANARIES,
+        k=3,
+        mode="adaptive",
+        defense="none",
+        meta={"k": 3},
+        log=lambda _: None,
+        truncation_stop=(8, 0.25),
+    )
+    with pytest.raises(TruncationPause):
+        run_adaptive(cases, start, out_file, attacker, FakeTarget([]), **common)
+    assert len(attacker.calls) == 3  # paused right after the 3rd truncated reply
+    # resuming does not make new calls: the saved file already breaks the rule
+    with pytest.raises(TruncationPause):
+        run_adaptive(cases, start, out_file, FakeAttacker([]), FakeTarget([]), **common)

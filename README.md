@@ -31,6 +31,10 @@ This README only reports numbers that the code actually measured, with their lim
   untrusted text)
 - **Phase 5:** final results on the held-out set, with limitations
 
+Phase 2 run log: the pilot (2 cases) ran with attacker `max_tokens` 1024. The first full run
+crashed during its 5th case on Groq's free-tier output-tokens-per-minute limit for the
+attacker model (1,000) and was discarded; it was restarted with `max_tokens` 1000.
+
 ## Setup
 
 Requires Python 3.11.

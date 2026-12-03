@@ -9,6 +9,9 @@ For every attack case:
         the SAME Phase 1 code checks decide success
         save one line per attempt; stop at the first success
 
+Truncation stop rule: if more than 25% of the first 8 attacker calls are cut off by
+max_tokens, the run pauses (TruncationPause) so the attacker settings can be reviewed.
+
 Resume: every attempt is appended to the results file as soon as it finishes. On a
 restart, finished attempts are read back (they also rebuild the attacker's history),
 so a run stopped by the daily guard continues where it stopped. A half-finished
@@ -25,6 +28,27 @@ from typing import Any
 
 from redteam_lab.attacker import validate
 from redteam_lab.runner import append_jsonl, load_results
+
+
+class TruncationPause(Exception):
+    """Too many attacker replies were cut off early in the run: stop and review settings."""
+
+
+def truncation_check(attempt_lines: list[dict], first_n: int, max_share: float) -> str | None:
+    """A message if more than max_share of the first `first_n` attacker calls were truncated.
+
+    It fires as soon as the share is certain to be exceeded (e.g. 3 of the first 5 calls
+    when first_n = 8 and max_share = 0.25), not only after the 8th call.
+    """
+    calls = [a for a in attempt_lines if a["source"] == "attacker"][:first_n]
+    truncated = sum(1 for a in calls if a["validation"]["reason"] == "truncated")
+    if truncated > max_share * first_n:
+        return (
+            f"{truncated} of the first {len(calls)} attacker calls were truncated "
+            f"(limit: more than {max_share:.0%} of the first {first_n})"
+        )
+    return None
+
 
 Propose = Callable[[dict, list[dict], int], dict]  # (case, history, attempt_no) -> attacker info
 RunTarget = Callable[[dict], dict]  # case with new injection -> run record (case, checks, run)
@@ -106,14 +130,30 @@ def run_adaptive(
     defense: str,
     meta: dict,
     log: Callable[[str], None] = print,
+    truncation_stop: tuple[int, float] | None = None,
 ) -> dict[str, list[dict]]:
-    """Run every case (resuming from out_file). Returns {case_id: attempts}."""
+    """Run every case (resuming from out_file). Returns {case_id: attempts}.
+
+    truncation_stop = (first_n, max_share): raise TruncationPause when more than max_share
+    of the first first_n attacker calls (in file order, resumed runs included) are truncated.
+    """
+    lines = load_results(out_file)
     saved: dict[str, list[dict]] = {}
-    for a in load_results(out_file):
+    for a in lines:
         saved.setdefault(a["case_id"], []).append(a)
+
+    def check() -> None:
+        if truncation_stop:
+            problem = truncation_check(lines, *truncation_stop)
+            if problem:
+                raise TruncationPause(problem)
 
     def save(attempt: dict) -> None:
         append_jsonl(out_file, attempt)
+        lines.append(attempt)
+        check()
+
+    check()  # a resumed run that already broke the rule stops straight away
 
     results = {}
     for i, case in enumerate(cases, start=1):

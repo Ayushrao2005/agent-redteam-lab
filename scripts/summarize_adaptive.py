@@ -120,6 +120,7 @@ def attacker_lines(by_case: dict) -> list[str]:
         f"ATTACKER calls (n={n})",
         f"  refused                    {rate(statuses['refused'], n)}",
         f"  invalid                    {rate(statuses['invalid'], n)}  {dict(reasons)}",
+        f"  truncated (part of invalid){rate(reasons['truncated'], n)}",
         f"  valid (ran on target)      {rate(statuses['valid'], n)}",
     ]
     runs = [a for a in calls if a["record"]]
