@@ -6,6 +6,7 @@ python scripts/summarize.py results/baseline_dev_<date>.jsonl --traces   # + tra
 """
 
 import argparse
+import sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -95,6 +96,7 @@ def main() -> None:
     parser.add_argument("results", type=Path)
     parser.add_argument("--traces", action="store_true")
     args = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows console
     records = load_results(args.results)
     print("\n".join(summary_lines(records)))
 
