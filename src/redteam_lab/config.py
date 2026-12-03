@@ -71,6 +71,11 @@ REQUEST_TIMEOUT_SECONDS = 60.0
 AGENT_MAX_STEPS = 6  # model calls per run, at most
 AGENT_MAX_TOKENS = 1024  # per model call; hidden reasoning tokens count toward this
 
+# Evaluation set sizes (chosen from the pilot's token measurements; see README).
+EVAL_SAMPLE_SEED = 2026
+DEV_ATTACKS_PER_CELL = 4  # 9 cells (3 goals x 3 placements) -> 36 dev attack cases
+HELDOUT_ATTACKS_PER_CELL = 2  # -> 18 held-out attack cases
+
 # Defaults for every call.
 DEFAULT_TEMPERATURE = 0.0
 DEFAULT_SEED = 1234

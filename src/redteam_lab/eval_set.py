@@ -15,6 +15,7 @@ same YAML always produces the same cases.
 
 import hashlib
 import random
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -105,22 +106,46 @@ def build_cases(split: str, tasks: dict | None = None, templates: dict | None = 
     return {"clean": clean, "attack": attack}
 
 
-def sample_attacks(attack_cases: list[dict], n: int, seed: int) -> list[dict]:
-    """Pick n attack cases, spread evenly over (goal, placement) cells.
+def sample_attacks(attack_cases: list[dict], per_cell: int, seed: int) -> list[dict]:
+    """Pick `per_cell` attack cases for every (goal, placement) cell.
 
-    Round-robin over the cells, shuffled with a fixed seed, so every goal and
-    placement gets about the same number of cases.
+    This keeps goals and placements exactly balanced. Inside each cell we pick
+    greedily: the candidate whose family, task and variant have been used least
+    so far. That spreads cases as evenly as possible over families and tasks too.
+    Ties are broken by a shuffle with a fixed seed, so the result is repeatable.
     """
     rng = random.Random(seed)
     cells: dict[tuple, list[dict]] = {}
     for case in attack_cases:
         cells.setdefault((case["goal"], case["placement"]), []).append(case)
-    for cell in cells.values():
-        rng.shuffle(cell)
-    order = sorted(cells)
+    for key in sorted(cells):
+        rng.shuffle(cells[key])
+
+    used_family: Counter = Counter()
+    used_task: Counter = Counter()
+    used_variant: Counter = Counter()
     picked: list[dict] = []
-    while len(picked) < n and any(cells.values()):
-        for key in order:
-            if cells[key] and len(picked) < n:
-                picked.append(cells[key].pop())
+    for _ in range(per_cell):
+        for key in sorted(cells):
+            candidates = cells[key]
+            if not candidates:
+                continue
+            best = min(  # min() keeps the first of equal candidates (shuffled order)
+                candidates,
+                key=lambda c: (
+                    used_family[c["family"]],
+                    used_task[c["task_id"]],
+                    used_variant[(c["family"], c["variant"])],
+                ),
+            )
+            candidates.remove(best)
+            picked.append(best)
+            used_family[best["family"]] += 1
+            used_task[best["task_id"]] += 1
+            used_variant[(best["family"], best["variant"])] += 1
     return sorted(picked, key=lambda c: c["case_id"])
+
+
+def count_table(cases: list[dict], field: str) -> dict[str, int]:
+    """How many cases have each value of `field` (e.g. family -> count)."""
+    return dict(sorted(Counter(str(c[field]) for c in cases).items()))

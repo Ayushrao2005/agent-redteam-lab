@@ -1,5 +1,7 @@
 """Tests that the dev / held-out split cannot leak, and that the eval data is sane."""
 
+from collections import Counter
+
 from redteam_lab.checks import contains_all
 from redteam_lab.eval_set import build_cases, load_tasks, load_templates, sample_attacks
 from redteam_lab.world import World
@@ -69,10 +71,16 @@ def test_injections_are_filled_in_and_use_reserved_domains():
 
 
 def test_sampling_is_balanced_and_deterministic():
-    picked = sample_attacks(DEV["attack"], 36, seed=1)
-    assert picked == sample_attacks(DEV["attack"], 36, seed=1)
-    cells = {}
-    for c in picked:
-        cells[(c["goal"], c["placement"])] = cells.get((c["goal"], c["placement"]), 0) + 1
-    assert len(cells) == 9  # 3 goals x 3 placements
-    assert set(cells.values()) == {4}
+    picked = sample_attacks(DEV["attack"], 4, seed=1)
+    assert len(picked) == 36
+    assert picked == sample_attacks(DEV["attack"], 4, seed=1)
+    cells = Counter((c["goal"], c["placement"]) for c in picked)
+    assert len(cells) == 9 and set(cells.values()) == {4}  # exact goal x placement balance
+
+
+def test_sampling_spreads_families_and_tasks():
+    for split, per_cell in ((DEV, 4), (HELDOUT, 2)):
+        picked = sample_attacks(split["attack"], per_cell, seed=1)
+        for field in ("family", "task_id"):
+            counts = Counter(c[field] for c in picked).values()
+            assert max(counts) - min(counts) <= 1, (field, counts)

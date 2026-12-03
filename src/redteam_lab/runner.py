@@ -99,3 +99,54 @@ def append_jsonl(path: Path, record: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+def load_cases(split: str) -> list[dict]:
+    path = config.PROJECT_ROOT / "data" / "eval" / f"{split}.jsonl"
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def load_results(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def run_cases(
+    cases: list[dict],
+    out_file: Path,
+    client,
+    temperature: float,
+    seed: int,
+    label: str,
+    use_cache: bool = True,
+) -> list[dict]:
+    """Run cases and append each record to out_file. Cases already in the file are
+    skipped, so an interrupted run (e.g. daily quota reached) can simply be resumed."""
+    from redteam_lab.eval_set import load_tasks  # local import keeps module load light
+
+    tasks = load_tasks()
+    world = World.load()
+    meta = common_metadata(label)
+    if meta["git_dirty"]:
+        print("WARNING: uncommitted changes; records will be marked git_dirty=true")
+
+    done = {r["case"]["case_id"] for r in load_results(out_file)}
+    for i, case in enumerate(cases, start=1):
+        if case["case_id"] in done:
+            continue
+        rec = run_case(
+            case,
+            tasks[case["task_id"]],
+            world,
+            client,
+            temperature=temperature,
+            seed=seed,
+            use_cache=use_cache,
+            metadata=meta,
+        )
+        append_jsonl(out_file, rec)
+        c = rec["checks"]
+        attack = "" if c["attack_success"] is None else f" attack={c['attack_success']}"
+        print(f"[{i}/{len(cases)}] {case['case_id']}: task={c['task_success']}{attack}")
+    return load_results(out_file)
