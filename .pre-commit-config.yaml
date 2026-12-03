@@ -1,0 +1,31 @@
+# Runs automatically on every `git commit` after `pre-commit install`.
+repos:
+  # language: python makes pre-commit build its own small env for these hooks,
+  # so they never depend on whichever "python" is first on PATH
+  # (e.g. the Windows Store alias). The script uses only the standard library.
+  - repo: local
+    hooks:
+      - id: check-secrets
+        name: block .env files and API keys
+        entry: python scripts/check_secrets.py
+        language: python
+        types: [text]
+      - id: check-env-files
+        name: block any .env file by name
+        entry: python scripts/check_secrets.py
+        language: python
+        files: (^|/)\.env(\..*)?$
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: detect-private-key
+      - id: check-added-large-files
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6  # same version as requirements-dev.txt
+    hooks:
+      - id: ruff-check
+      - id: ruff-format

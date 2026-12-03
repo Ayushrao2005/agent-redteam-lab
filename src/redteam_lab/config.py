@@ -1,0 +1,89 @@
+"""Project settings in one place.
+
+API keys are read from the environment (loaded from .env). They are never
+printed or logged. Use `get_api_key()` only at the moment a client is created.
+"""
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(PROJECT_ROOT / ".env")
+
+CACHE_DIR = PROJECT_ROOT / ".cache" / "llm"
+LOG_DIR = PROJECT_ROOT / "logs"
+USAGE_LOG_FILE = LOG_DIR / "llm_usage.jsonl"
+
+API_KEY_ENV_VARS = {
+    "groq": "GROQ_API_KEY",
+    "gemini": "GEMINI_API_KEY",
+}
+
+# Models, pinned to exact IDs (no "-latest" aliases).
+# Chosen from what each API actually listed (see scripts/list_models.py).
+MODELS = {
+    "target": ("groq", "openai/gpt-oss-120b"),
+    "attacker": ("groq", "qwen/qwen3.8-27b"),  # backup: openai/gpt-oss-20b
+    "judge": ("gemini", "gemini-3.5-flash-lite"),  # backup: gemini-3.1-flash-lite
+}
+
+# Groq reasoning models: default reasoning effort (both accept "low"/"medium"/"high").
+# Lower effort = fewer hidden reasoning tokens = less of our token budget used.
+REASONING_EFFORT_DEFAULTS = {
+    "openai/gpt-oss-120b": "low",
+    "qwen/qwen3.8-27b": "low",
+}
+
+# Per-minute limits we enforce ourselves, set a bit under the real free-tier limits.
+#   rpm = requests per minute, tpm = tokens per minute (input + output)
+RATE_LIMITS = {
+    "openai/gpt-oss-120b": {"rpm": 25, "tpm": 7_000},  # real: 30 RPM, 8000 TPM
+    "qwen/qwen3.8-27b": {"rpm": 25, "tpm": 7_000},  # real: 30 RPM, 8000 TPM
+    "gemini-3.5-flash-lite": {"rpm": 12, "tpm": 200_000},  # real: 15 RPM, 250000 TPM
+    "default": {"rpm": 10, "tpm": 5_000},
+}
+
+# Real free-tier daily limits (None = no daily token limit published).
+#   Groq: rate-limits docs. Gemini: AI Studio rate-limit page (Dec 2026).
+DAILY_LIMITS = {
+    "openai/gpt-oss-120b": {"rpd": 1_000, "tpd": 200_000},
+    "qwen/qwen3.8-27b": {"rpd": 1_000, "tpd": 200_000},
+    "gemini-3.5-flash-lite": {"rpd": 500, "tpd": None},
+}
+# We stop before using more than this share of a daily limit.
+DAILY_SAFETY_FRACTION = 0.9
+
+# Which clock each provider uses to reset its daily quota.
+DAY_TIMEZONE = {
+    "groq": "UTC",
+    "gemini": "America/Los_Angeles",  # Pacific time
+}
+
+# Retry settings (used for 429, timeouts and 5xx only).
+MAX_ATTEMPTS = 5
+BASE_DELAY_SECONDS = 2.0
+MAX_DELAY_SECONDS = 60.0
+REQUEST_TIMEOUT_SECONDS = 60.0
+
+# Defaults for every call.
+DEFAULT_TEMPERATURE = 0.0
+DEFAULT_SEED = 1234
+DEFAULT_MAX_TOKENS = 512
+
+
+def get_api_key(provider: str) -> str:
+    """Return the key for a provider, or raise a clear error if it is missing.
+
+    The error message names the variable, never its value.
+    """
+    env_var = API_KEY_ENV_VARS[provider]
+    key = os.environ.get(env_var, "").strip()
+    if not key:
+        raise RuntimeError(f"{env_var} is not set. Copy .env.example to .env and add your key.")
+    return key
+
+
+def rate_limit_for(model: str) -> dict[str, int]:
+    return RATE_LIMITS.get(model, RATE_LIMITS["default"])
