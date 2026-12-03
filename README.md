@@ -115,6 +115,10 @@ sets. The disk cache avoids paying twice for identical calls.
 - **Malformed tool calls are data, not crashes** *(Phase 1)*. If the model returns tool-call
   arguments that are not valid JSON, that step is recorded as a failed step and the run
   continues. How often it happens is itself a measurement.
+- **Truncated replies are detected, not hidden** *(Phase 1)*. On reasoning models the hidden
+  reasoning tokens count toward `max_tokens`, so a reply can be cut off. Replies that stop
+  because of the token limit (`finish_reason == "length"`) are flagged and counted, never
+  silently treated as normal answers.
 - **Disk cache.** Responses are cached by (provider, model, messages, temperature, seed,
   tools, max_tokens) to save free-tier quota. Errors are never cached. A cache hit replays
   the same answer, so repeated-trial measurements use different seeds or turn the cache off.
