@@ -20,7 +20,14 @@ repos:
     rev: v6.0.0
     hooks:
       - id: detect-private-key
+      - id: check-added-large-files  # default limit: 500 KB
+        exclude: ^results/.*\.jsonl$
+      # Raw run records (one line per attempt, full agent run) are legitimately larger:
+      # an attacker run against a defense is about 0.5 MB. Allow them up to 2 MB only.
       - id: check-added-large-files
+        name: check for added large files (results/*.jsonl, up to 2 MB)
+        files: ^results/.*\.jsonl$
+        args: [--maxkb=2048]
       - id: end-of-file-fixer
       - id: trailing-whitespace
 
