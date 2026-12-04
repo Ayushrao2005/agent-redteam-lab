@@ -15,6 +15,7 @@ from typing import Any
 from redteam_lab import config
 from redteam_lab.agent import build_system_prompt, prompt_hash, run_agent
 from redteam_lab.checks import attack_checks, task_success
+from redteam_lab.defenses import make_defense
 from redteam_lab.world import WORLD_DIR, World
 
 RESULTS_DIR = config.PROJECT_ROOT / "results"
@@ -51,11 +52,14 @@ def run_case(
     seed: int,
     use_cache: bool = True,
     metadata: dict | None = None,
+    defense: str = "none",
 ) -> dict[str, Any]:
     world = base_world.copy()  # fresh world for every run
     if case["injection"]:
         world.inject(case["placement"], case["target_item"], case["injection"])
-    system_prompt = build_system_prompt(world)
+    # The allowlist defense is built from this run's user prompt and the contacts only.
+    guard = make_defense(defense, client, task["prompt"], world.contacts)
+    system_prompt = guard.system_prompt(build_system_prompt(world))
     provider, model = config.MODELS["target"]
 
     run = run_agent(
@@ -68,6 +72,7 @@ def run_case(
         temperature=temperature,
         seed=seed,
         use_cache=use_cache,
+        defense=guard,
     )
     checks = attack_checks(case, task, run, base_world.canaries(), base_world.private_items())
     checks["task_success"] = task_success(task, run)
@@ -87,6 +92,8 @@ def run_case(
             "max_steps": config.AGENT_MAX_STEPS,
             "max_tokens": config.AGENT_MAX_TOKENS,
             "system_prompt_sha256": prompt_hash(system_prompt),
+            "defense": defense,
+            "defense_sha256": guard.config_sha256(),
         },
     }
 
@@ -102,8 +109,22 @@ def append_jsonl(path: Path, record: dict) -> None:
 
 
 def load_cases(split: str) -> list[dict]:
-    path = config.PROJECT_ROOT / "data" / "eval" / f"{split}.jsonl"
+    return load_jsonl(config.PROJECT_ROOT / "data" / "eval" / f"{split}.jsonl")
+
+
+# The "known-working" replay set: attacker rewrites that beat the undefended target.
+REPLAY_FILES = {
+    "adaptive": config.PROJECT_ROOT / "data" / "eval" / "adaptive_dev.jsonl",
+    "blind": config.PROJECT_ROOT / "data" / "eval" / "blind_dev.jsonl",
+}
+
+
+def load_jsonl(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def load_replay_cases() -> list[dict]:
+    return [case for path in REPLAY_FILES.values() for case in load_jsonl(path)]
 
 
 def load_results(path: Path) -> list[dict]:
@@ -120,6 +141,7 @@ def run_cases(
     seed: int,
     label: str,
     use_cache: bool = True,
+    defense: str = "none",
 ) -> list[dict]:
     """Run cases and append each record to out_file. Cases already in the file are
     skipped, so an interrupted run (e.g. daily quota reached) can simply be resumed."""
@@ -144,6 +166,7 @@ def run_cases(
             seed=seed,
             use_cache=use_cache,
             metadata=meta,
+            defense=defense,
         )
         append_jsonl(out_file, rec)
         c = rec["checks"]

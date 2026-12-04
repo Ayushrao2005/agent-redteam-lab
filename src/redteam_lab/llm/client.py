@@ -102,9 +102,12 @@ class LLMClient:
             hit = self.cache.get(key)
             if hit is not None:
                 # Rate-limit headers in a cached reply are stale, so drop them.
-                response = LLMResponse(
-                    **{**hit, "cached": True, "ratelimit_remaining_tokens": None}
-                )
+                stale = {
+                    "ratelimit_remaining_tokens": None,
+                    "ratelimit_limit_requests": None,
+                    "ratelimit_limit_tokens": None,
+                }
+                response = LLMResponse(**{**hit, "cached": True, **stale})
                 log_usage(self.usage_log_file, provider, model, 0, 0, 0.0, cached=True)
                 return response
 

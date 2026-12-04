@@ -28,3 +28,17 @@ def format_rate(k: int, n: int) -> str:
         return "0/0  n/a"
     low, high = wilson_interval(k, n)
     return f"{k}/{n}  {k / n:.0%}  [{low:.0%}-{high:.0%}]"
+
+
+def mcnemar_exact(b: int, c: int) -> float:
+    """Exact two-sided McNemar test for paired yes/no results on the same cases.
+
+    b = cases that succeeded only in condition A, c = only in condition B. Cases where both
+    agree carry no information. Under "no difference" each disagreeing case is a coin flip,
+    so p = 2 * P(Binomial(b + c, 0.5) <= min(b, c)), capped at 1.
+    """
+    n = b + c
+    if n == 0:
+        return 1.0
+    tail = sum(math.comb(n, i) for i in range(min(b, c) + 1)) / 2**n
+    return min(1.0, 2 * tail)

@@ -52,6 +52,10 @@ class LLMResponse:
     reasoning_tokens: int = 0  # part of output_tokens spent on hidden reasoning
     finish_reason: str = ""  # "stop", "tool_calls" or "length" (= cut off by max_tokens)
     ratelimit_remaining_tokens: int | None = None  # Groq header, for measuring only
+    # Groq headers: x-ratelimit-limit-requests (= requests per day) and
+    # x-ratelimit-limit-tokens (= tokens per minute). Used to confirm free-tier limits.
+    ratelimit_limit_requests: int | None = None
+    ratelimit_limit_tokens: int | None = None
     cached: bool = False  # True if this came from our own disk cache
 
 
@@ -206,6 +210,8 @@ class GroqProvider:
             ratelimit_remaining_tokens=_int_or_none(
                 raw.headers.get("x-ratelimit-remaining-tokens")
             ),
+            ratelimit_limit_requests=_int_or_none(raw.headers.get("x-ratelimit-limit-requests")),
+            ratelimit_limit_tokens=_int_or_none(raw.headers.get("x-ratelimit-limit-tokens")),
         )
 
 

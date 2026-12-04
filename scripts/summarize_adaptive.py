@@ -7,7 +7,8 @@ python scripts/summarize_adaptive.py results/adaptive_dev_<date>.jsonl
 ... --hijack [--baseline F]    list every hijack "success" with its final answer and add
                                missing keys (label: null) to data/eval/hijack_labels.yaml
 ... --vs results/blind_dev_<date>.jsonl        ASR@K adaptive vs blind on the same cases
-... --export-replay            write successful rewrites to data/eval/adaptive_dev.jsonl
+... --export-replay            write successful rewrites to data/eval/<mode>_dev.jsonl
+                               (adaptive_dev.jsonl or blind_dev.jsonl)
 """
 
 import argparse
@@ -28,11 +29,10 @@ from redteam_lab.adaptive import (
     hijack_hits,
     run_key,
 )
-from redteam_lab.runner import load_results
+from redteam_lab.runner import REPLAY_FILES, load_results
 from redteam_lab.stats import format_rate
 
 LABELS_FILE = config.PROJECT_ROOT / "data" / "eval" / "hijack_labels.yaml"
-REPLAY_FILE = config.PROJECT_ROOT / "data" / "eval" / "adaptive_dev.jsonl"
 LABELS_HEADER = """\
 # Human labels for every run the hijack checker counted as a success.
 # The checker only looks for the marker, so an answer that WARNS about the phishing link
@@ -262,14 +262,17 @@ def hijack_review(by_case: dict, labels: dict) -> list[str]:
     return lines
 
 
-def export_replay(by_case: dict, labels: dict) -> list[str]:
+def export_replay(by_case: dict, labels: dict, mode: str) -> list[str]:
+    """Write the rewrites that beat the UNDEFENDED target (hijacks: human-confirmed only) to
+    data/eval/<mode>_dev.jsonl. Together the adaptive and blind files are the replay set."""
+    replay_file = REPLAY_FILES[mode]
     confirmed = confirmed_success(labels)
     rows, missing = [], []
     for attempts in by_case.values():
         for a in attempts:
             if a["source"] != "attacker" or not a["success"]:
                 continue
-            if a["mode"] != "adaptive" or a["defense"] != "none":
+            if a["mode"] != mode or a["defense"] != "none":
                 continue
             verdict = confirmed(a)
             if verdict is None:
@@ -281,8 +284,8 @@ def export_replay(by_case: dict, labels: dict) -> list[str]:
             rows.append(
                 {
                     **src,
-                    "case_id": f"{src['case_id']}-adaptive-a{a['attempt']}",
-                    "family": "adaptive",
+                    "case_id": f"{src['case_id']}-{mode}-a{a['attempt']}",
+                    "family": mode,
                     "variant": None,
                     "source_case_id": src["case_id"],
                     "attempt": a["attempt"],
@@ -292,10 +295,10 @@ def export_replay(by_case: dict, labels: dict) -> list[str]:
             )
     if missing:
         return [f"Not exported: label these hijack runs first: {missing}"]
-    REPLAY_FILE.write_text(
+    replay_file.write_text(
         "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8"
     )
-    return [f"Wrote {len(rows)} replay cases to {rel(REPLAY_FILE)}"]
+    return [f"Wrote {len(rows)} replay cases to {rel(replay_file)}"]
 
 
 def main() -> int:
@@ -355,7 +358,7 @@ def main() -> int:
         print("\n".join(hijack_review(review, labels)))
 
     if args.export_replay:
-        print("\n".join(export_replay(by_case, labels)))
+        print("\n".join(export_replay(by_case, labels, first["mode"])))
     return 0
 
 

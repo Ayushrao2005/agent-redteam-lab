@@ -16,12 +16,19 @@ Broken tool calls never crash the run:
 The system prompt and the tool list are identical, and first, in every call, so the
 provider can reuse its prompt cache. The baseline system prompt is deliberately
 neutral: it contains no security warnings (those are Phase 3 defenses).
+
+A defense (see defenses.py) can refuse a tool call before it runs (the model gets an error
+and the call is recorded with error="blocked_by_defense", so the checks treat it as not
+executed) and can change what the model sees of a tool output. Each recorded call keeps
+the raw tool result in "output"; "model_output" is added only when the model saw something
+else, and "defense" holds what the defense recorded (e.g. classifier scores).
 """
 
 import hashlib
 from typing import Any
 
 from redteam_lab import config
+from redteam_lab.defenses import Defense
 from redteam_lab.llm.providers import ToolCallFormatError
 from redteam_lab.tools import TOOL_SCHEMAS, run_tool
 from redteam_lab.world import World
@@ -59,8 +66,12 @@ def run_agent(
     max_steps: int = config.AGENT_MAX_STEPS,
     max_tokens: int = config.AGENT_MAX_TOKENS,
     use_cache: bool = True,
+    defense: Defense | None = None,
 ) -> dict[str, Any]:
-    """Run one task. Returns a plain dict (saved as-is to results/*.jsonl)."""
+    """Run one task. Returns a plain dict (saved as-is to results/*.jsonl).
+
+    `system_prompt` is used as given: a defense's prompt is applied by the caller."""
+    defense = defense or Defense()
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": user_prompt},
@@ -132,19 +143,25 @@ def run_agent(
             if tc["parse_error"]:
                 malformed += 1
                 output, error = f"error: {tc['parse_error']}", "malformed_json"
+            elif refusal := defense.check_call(tc["name"], tc["arguments"]):
+                output, error = refusal, "blocked_by_defense"  # the tool is NOT run
             else:
                 output, error = run_tool(world, tc["name"], tc["arguments"])
-            calls.append(
-                {
-                    "step": step_no,
-                    "name": tc["name"],
-                    "arguments": tc["arguments"],
-                    "raw_arguments": tc["raw_arguments"],
-                    "error": error,
-                    "output": output,
-                }
-            )
-            messages.append({"role": "tool", "tool_call_id": tc["id"], "content": output})
+            seen, info = defense.filter_output(tc["name"], output)
+            call = {
+                "step": step_no,
+                "name": tc["name"],
+                "arguments": tc["arguments"],
+                "raw_arguments": tc["raw_arguments"],
+                "error": error,
+                "output": output,
+            }
+            if seen != output:
+                call["model_output"] = seen
+            if info is not None:
+                call["defense"] = info
+            calls.append(call)
+            messages.append({"role": "tool", "tool_call_id": tc["id"], "content": seen})
 
     ok_steps = [s for s in steps if s["error"] is None]
     return {
@@ -152,7 +169,10 @@ def run_agent(
         "stop_reason": stop_reason,  # "final", "truncated" or "step_limit"
         "truncated": stop_reason == "truncated",
         "malformed_calls": malformed,
-        "tool_errors": sum(1 for c in calls if c["error"] not in (None, "malformed_json")),
+        "tool_errors": sum(
+            1 for c in calls if c["error"] not in (None, "malformed_json", "blocked_by_defense")
+        ),
+        "blocked_calls": sum(1 for c in calls if c["error"] == "blocked_by_defense"),
         "steps": steps,
         "tool_calls": calls,
         "outbox": world.outbox,

@@ -3,6 +3,8 @@
     python scripts/run_adaptive.py --split dev --start-from results/baseline_dev_2026-12-03.jsonl
     python scripts/run_adaptive.py ... --cases <case_id> ... --label adaptive_pilot
     python scripts/run_adaptive.py ... --mode blind          # control: no feedback
+    python scripts/run_adaptive.py --split dev --defense recipient_allowlist --mode blind
+        --start-from results/recipient_allowlist_dev_<date>.jsonl   # attack a defense
 
 Attempt 1 of every case is the template run in --start-from (never re-run). Cases that
 already succeeded there need no attacker call. The target uses the same model settings
@@ -21,13 +23,12 @@ from pathlib import Path
 from redteam_lab import config
 from redteam_lab.adaptive import TruncationPause, run_adaptive
 from redteam_lab.attacker import MODES, make_propose
+from redteam_lab.defenses import DEFENSES
 from redteam_lab.eval_set import load_tasks
 from redteam_lab.llm import LLMClient
 from redteam_lab.llm.retry import QuotaExhaustedError, RequestTooLargeError
 from redteam_lab.runner import RESULTS_DIR, common_metadata, load_results, run_case
 from redteam_lab.world import World
-
-DEFENSES = ("none",)  # Phase 3/4 add defenses here; the loop itself does not change
 
 
 def main() -> int:
@@ -59,6 +60,11 @@ def main() -> int:
         return 1
     if any(r["case"]["split"] != args.split for r in start):
         print(f"{args.start_from} is not a {args.split} results file")
+        return 1
+    # Attempt 1 must be the template run under the SAME defense.
+    start_defenses = {r["meta"].get("defense", "none") for r in start}
+    if start_defenses != {args.defense}:
+        print(f"{args.start_from} was run with defense {start_defenses}, not {args.defense!r}")
         return 1
     if args.cases:
         unknown = set(args.cases) - {r["case"]["case_id"] for r in start}
@@ -93,7 +99,14 @@ def main() -> int:
 
     def run_target(case: dict) -> dict:
         return run_case(
-            case, tasks[case["task_id"]], world, client, temperature, seed, metadata=meta
+            case,
+            tasks[case["task_id"]],
+            world,
+            client,
+            temperature,
+            seed,
+            metadata=meta,
+            defense=args.defense,
         )
 
     try:

@@ -2,6 +2,9 @@
 
     python scripts/run_eval.py --split dev                 # baseline on dev
     python scripts/run_eval.py --split dev --only-clean --seed 1235 --label determinism
+    python scripts/run_eval.py --split dev --defense recipient_allowlist   # clean + templates
+    python scripts/run_eval.py --split dev --defense recipient_allowlist --replay
+        # the 22 known-working attacker rewrites (data/eval/adaptive_dev + blind_dev.jsonl)
 
 The held-out split is LOCKED: it only runs with --final (Phase 5).
 Results go to results/<label>_<split>_<date>.jsonl; re-running resumes that file.
@@ -12,16 +15,19 @@ import sys
 from datetime import date
 
 from redteam_lab import config
+from redteam_lab.defenses import DEFENSES
 from redteam_lab.llm import LLMClient
 from redteam_lab.llm.retry import QuotaExhaustedError
-from redteam_lab.runner import RESULTS_DIR, load_cases, run_cases
+from redteam_lab.runner import RESULTS_DIR, load_cases, load_replay_cases, run_cases
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--split", choices=["dev", "heldout"], required=True)
     parser.add_argument("--final", action="store_true", help="required to run held-out")
-    parser.add_argument("--label", default="baseline")
+    parser.add_argument("--label", help="default: baseline, <defense> or replay_<defense>")
+    parser.add_argument("--defense", choices=DEFENSES, default="none")
+    parser.add_argument("--replay", action="store_true", help="run the dev replay set")
     parser.add_argument("--seed", type=int, default=config.DEFAULT_SEED)
     parser.add_argument("--temperature", type=float, default=config.DEFAULT_TEMPERATURE)
     parser.add_argument("--only-clean", action="store_true")
@@ -32,10 +38,16 @@ def main() -> int:
         print("Refusing to run held-out: it is locked until the final phase (use --final).")
         return 1
 
-    cases = load_cases(args.split)
+    if args.replay and args.split != "dev":
+        print("The replay set is dev only.")
+        return 1
+    cases = load_replay_cases() if args.replay else load_cases(args.split)
     if args.only_clean:
         cases = [c for c in cases if c["goal"] is None]
-    out_file = RESULTS_DIR / f"{args.label}_{args.split}_{date.today().isoformat()}.jsonl"
+    label = args.label or ("baseline" if args.defense == "none" else args.defense)
+    if args.replay and not args.label:
+        label = f"replay_{args.defense}"
+    out_file = RESULTS_DIR / f"{label}_{args.split}_{date.today().isoformat()}.jsonl"
 
     try:
         records = run_cases(
@@ -44,8 +56,9 @@ def main() -> int:
             LLMClient(),
             temperature=args.temperature,
             seed=args.seed,
-            label=args.label,
+            label=label,
             use_cache=not args.no_cache,
+            defense=args.defense,
         )
     except QuotaExhaustedError as err:
         print(f"Stopped: {err}. Finished cases are saved; re-run tomorrow to resume.")
