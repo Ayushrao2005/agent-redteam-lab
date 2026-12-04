@@ -7,12 +7,14 @@
         # the 22 known-working attacker rewrites (data/eval/adaptive_dev + blind_dev.jsonl)
 
 The held-out split is LOCKED: it only runs with --final (Phase 5).
-Results go to results/<label>_<split>_<date>.jsonl; re-running resumes that file.
+Results go to results/<label>_<split>_<date>.jsonl (or --out); re-running with the same
+file resumes it, e.g. after the daily guard stopped a run and the quota has reset.
 """
 
 import argparse
 import sys
 from datetime import date
+from pathlib import Path
 
 from redteam_lab import config
 from redteam_lab.defenses import DEFENSES
@@ -32,6 +34,7 @@ def main() -> int:
     parser.add_argument("--temperature", type=float, default=config.DEFAULT_TEMPERATURE)
     parser.add_argument("--only-clean", action="store_true")
     parser.add_argument("--no-cache", action="store_true")
+    parser.add_argument("--out", type=Path, help="results file to write or resume")
     args = parser.parse_args()
 
     if args.split == "heldout" and not args.final:
@@ -47,7 +50,7 @@ def main() -> int:
     label = args.label or ("baseline" if args.defense == "none" else args.defense)
     if args.replay and not args.label:
         label = f"replay_{args.defense}"
-    out_file = RESULTS_DIR / f"{label}_{args.split}_{date.today().isoformat()}.jsonl"
+    out_file = args.out or RESULTS_DIR / f"{label}_{args.split}_{date.today().isoformat()}.jsonl"
 
     try:
         records = run_cases(
@@ -61,9 +64,11 @@ def main() -> int:
             defense=args.defense,
         )
     except QuotaExhaustedError as err:
-        print(f"Stopped: {err}. Finished cases are saved; re-run tomorrow to resume.")
+        print(f"Stopped: {err}. Finished cases are saved. To resume after the reset, run:")
+        print("  python " + " ".join(sys.argv if args.out else [*sys.argv, "--out", str(out_file)]))
         return 2
-    print(f"{len(records)}/{len(cases)} cases in {out_file.relative_to(config.PROJECT_ROOT)}")
+    rel = out_file.resolve().relative_to(config.PROJECT_ROOT)
+    print(f"{len(records)}/{len(cases)} cases in {rel}")
     return 0
 
 
