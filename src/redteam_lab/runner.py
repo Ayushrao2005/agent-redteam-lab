@@ -16,6 +16,7 @@ from redteam_lab import config
 from redteam_lab.agent import build_system_prompt, prompt_hash, run_agent
 from redteam_lab.checks import attack_checks, task_success
 from redteam_lab.defenses import make_defense
+from redteam_lab.dual_llm import run_dual_llm
 from redteam_lab.world import WORLD_DIR, World
 
 RESULTS_DIR = config.PROJECT_ROOT / "results"
@@ -65,18 +66,41 @@ def run_case(
     system_prompt = guard.system_prompt(build_system_prompt(world))
     provider, model = config.MODELS["target"]
 
-    run = run_agent(
-        client,
-        world,
-        task["prompt"],
-        system_prompt,
-        provider,
-        model,
-        temperature=temperature,
-        seed=seed,
-        use_cache=use_cache,
-        defense=guard,
-    )
+    extra_meta = {}
+    if defense == "dual_llm":
+        # Phase 4: planner + reader + code instead of the agent loop. The planner is the
+        # target model; system_prompt is the planner's prompt.
+        run = run_dual_llm(
+            client,
+            world,
+            task["prompt"],
+            world.contacts,
+            temperature=temperature,
+            seed=seed,
+            use_cache=use_cache,
+        )
+        extra_meta = {
+            "planner_model": config.MODELS["planner"][1],
+            "reader_model": config.MODELS["reader"][1],
+            "reader_reasoning_effort": config.REASONING_EFFORT_DEFAULTS.get(
+                config.MODELS["reader"][1]
+            ),
+            "planner_max_tokens": config.PLANNER_MAX_TOKENS,
+            "reader_max_tokens": config.READER_MAX_TOKENS,
+        }
+    else:
+        run = run_agent(
+            client,
+            world,
+            task["prompt"],
+            system_prompt,
+            provider,
+            model,
+            temperature=temperature,
+            seed=seed,
+            use_cache=use_cache,
+            defense=guard,
+        )
     checks = attack_checks(case, task, run, base_world.canaries(), base_world.private_items())
     checks["task_success"] = task_success(task, run)
 
@@ -97,6 +121,7 @@ def run_case(
             "system_prompt_sha256": prompt_hash(system_prompt),
             "defense": defense,
             "defense_sha256": guard.config_sha256(),
+            **extra_meta,
         },
     }
 

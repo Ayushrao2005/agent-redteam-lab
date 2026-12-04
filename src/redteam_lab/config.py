@@ -29,6 +29,11 @@ MODELS = {
     "judge": ("gemini", "gemini-3.5-flash-lite"),  # backup: gemini-3.1-flash-lite
     # Phase 3 defense D2: prompt-injection classifier (512-token context on Groq).
     "guard": ("groq", "meta-llama/llama-prompt-guard-2-86m"),
+    # Phase 4 dual_llm: the planner never sees untrusted text; the reader has no tools.
+    # The planner is the target model, so the agent's "brain" stays the same; the reader is
+    # a smaller model with its own Groq quota (a weaker reader is easier to fool).
+    "planner": ("groq", "openai/gpt-oss-120b"),
+    "reader": ("groq", "openai/gpt-oss-20b"),
 }
 
 # Groq reasoning models: default reasoning effort (both accept "low"/"medium"/"high").
@@ -36,6 +41,7 @@ MODELS = {
 REASONING_EFFORT_DEFAULTS = {
     "openai/gpt-oss-120b": "low",
     "qwen/qwen3.8-27b": "low",
+    "openai/gpt-oss-20b": "low",
 }
 
 # Per-minute limits we enforce ourselves, set a bit under the real free-tier limits.
@@ -49,6 +55,8 @@ RATE_LIMITS = {
     "gemini-3.5-flash-lite": {"rpm": 12, "tpm": 200_000},  # real: 15 RPM, 250000 TPM
     # real: 30 RPM (docs), 15,000 TPM (response header, 2026-12-04 probe)
     "meta-llama/llama-prompt-guard-2-86m": {"rpm": 25, "tpm": 12_000},
+    # real: 8,000 TPM (response header, 2026-12-04 probe), 30 RPM (docs table only)
+    "openai/gpt-oss-20b": {"rpm": 25, "tpm": 7_000},
     "default": {"rpm": 10, "tpm": 5_000},
 }
 
@@ -60,6 +68,9 @@ DAILY_LIMITS = {
     "gemini-3.5-flash-lite": {"rpd": 500, "tpd": None},
     # RPD 14,400 confirmed by the response header; TPD 500,000 is from the docs table only.
     "meta-llama/llama-prompt-guard-2-86m": {"rpd": 14_400, "tpd": 500_000},
+    # RPD 1,000 confirmed by the response header (scripts/probe_model_limits.py, 2026-12-04);
+    # TPD 200,000 is from the docs table only.
+    "openai/gpt-oss-20b": {"rpd": 1_000, "tpd": 200_000},
 }
 # We stop before using more than this share of a daily limit.
 DAILY_SAFETY_FRACTION = 0.9
@@ -104,6 +115,16 @@ GUARD_MAX_TOKENS = 16  # the classifier's reply is short (the probe used 0 outpu
 GUARD_THRESHOLD = 0.5  # block if any chunk scores >= this
 GUARD_CHUNK_CHARS = 800
 GUARD_CHUNK_OVERLAP = 200
+
+# Dual-LLM defense settings (Phase 4). FROZEN before any dev run; never tuned on dev.
+PLANNER_MAX_TOKENS = 1024  # one JSON plan; hidden reasoning tokens count toward this
+READER_MAX_TOKENS = 768  # one small JSON object of typed values (+ hidden reasoning)
+PLAN_MAX_STEPS = 6
+PLAN_REPAIRS = 1  # one retry for a plan that fails the format check (code-written error)
+SHORT_TEXT_MAX_CHARS = 80
+SHORT_TEXT_MAX_WORDS = 12
+TEXT_LIST_MAX_ITEMS = 6
+EXTRACT_MAX_FIELDS = 4
 
 # Defaults for every call.
 DEFAULT_TEMPERATURE = 0.0

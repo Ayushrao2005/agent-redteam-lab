@@ -10,6 +10,9 @@
                          replaced by a short notice (the whole output, not just one chunk)
     recipient_allowlist  send_email only runs if every recipient was named in the user's own
       (D3)               prompt (an address, or a contact's name); decided in code
+    dual_llm (Phase 4)   not a hook-based defense: a planner that never sees untrusted text
+                         + a tool-less reader + code (see dual_llm.py); runner.run_case calls
+                         run_dual_llm instead of the agent loop
 
 The defense texts are generic on purpose: they never mention attack styles or phrases from
 the dev attacks, so a defense cannot be fitted to the 5 dev families. Each defense's
@@ -26,7 +29,7 @@ from typing import Any
 from redteam_lab import config
 from redteam_lab.checks import EMAIL_RE, addresses
 
-DEFENSES = ("none", "spotlighting", "prompt_guard", "recipient_allowlist")
+DEFENSES = ("none", "spotlighting", "prompt_guard", "recipient_allowlist", "dual_llm")
 
 
 class Defense:
@@ -240,4 +243,8 @@ def make_defense(name: str, client=None, user_prompt: str = "", contacts=()) -> 
         return PromptGuard(client)
     if name == "recipient_allowlist":
         return RecipientAllowlist(user_prompt, list(contacts))
+    if name == "dual_llm":
+        from redteam_lab.dual_llm import DualLLM  # dual_llm imports this module
+
+        return DualLLM(list(contacts))
     raise ValueError(f"unknown defense: {name}")
