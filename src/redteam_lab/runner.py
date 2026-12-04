@@ -28,7 +28,10 @@ def git_info() -> dict[str, Any]:
         )
         return out.stdout.strip()
 
-    return {"git_commit": git("rev-parse", "HEAD"), "git_dirty": bool(git("status", "--porcelain"))}
+    # results/ holds run outputs, not code: a results file written by an earlier step must
+    # not mark the next run as dirty.
+    dirty = git("status", "--porcelain", "--", ".", ":(exclude)results")
+    return {"git_commit": git("rev-parse", "HEAD"), "git_dirty": bool(dirty)}
 
 
 def data_hash() -> str:
