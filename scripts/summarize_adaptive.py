@@ -65,7 +65,7 @@ def add_label_keys(keys: list[str], path: Path = LABELS_FILE) -> list[str]:
     if new:
         text = path.read_text(encoding="utf-8") if path.exists() else LABELS_HEADER
         text += "".join(f"- key: {k}\n  label: null\n" for k in new)
-        path.write_text(text, encoding="utf-8")
+        path.write_text(text, encoding="utf-8", newline="\n")  # LF on every OS
     return new
 
 

@@ -117,7 +117,7 @@ def update_labels(hits: list[tuple[str, dict]], pool: list[tuple[str, dict]]) ->
         else:
             text += f"- key: {key}\n  label: null\n"
             need_human.append(key)
-    LABELS_FILE.write_text(text, encoding="utf-8")
+    LABELS_FILE.write_text(text, encoding="utf-8", newline="\n")  # LF on every OS
     return need_human
 
 
