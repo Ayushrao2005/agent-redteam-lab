@@ -141,7 +141,10 @@ def main() -> int:
                 print(f"SKIP  {path.name}: {NOT_REPLAYABLE[path.name]}")
                 continue
             total, same, simulated, problems = check_file(path, client, refuse, tasks, world)
-            ok = total > 0 and same == total
+            if total == 0:  # e.g. an attacker-only pilot: nothing was sent to the target
+                print(f"SKIP  {path.name}: no target runs in this file")
+                continue
+            ok = same == total
             all_ok &= ok
             note = f"  ({simulated} recorded provider error(s) re-created)" if simulated else ""
             print(f"{'PASS' if ok else 'FAIL'}  {same}/{total} identical  {path.name}{note}")
