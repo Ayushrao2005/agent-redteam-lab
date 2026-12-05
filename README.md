@@ -641,13 +641,19 @@ Its limits were read from the response headers of one tiny call
 (`scripts/probe_model_limits.py`): 1,000 requests per day and 8,000 tokens per minute;
 30 requests per minute and 200,000 tokens per day come from Groq's documentation table only.
 
-**Token estimate (not measured yet):** the planner's system prompt is about 2,000
-characters and the reader's about 800, plus the item (a few hundred characters). Planned
-with about 700 tokens per planner call and 550 per reader call. Because the planner's
-request is the same for every case of a task, it is paid about once per task and then served
-from the disk cache. A 42-case dev run is estimated at about 5,000 planner tokens and about
-27,000 reader tokens, against 75,000 measured for the baseline. Measured numbers will replace
-these.
+**Tokens.** Estimated before running: about 700 tokens per planner call and 550 per reader
+call. Measured on the 6 clean dev runs (`scripts/summarize_dual_llm.py`, all calls paid from
+quota, none from the cache):
+
+| Role | Model | Calls | Input | Output (reasoning) | Total | Per call |
+|---|---|---|---|---|---|---|
+| Planner | `openai/gpt-oss-120b` | 6 | 3,860 | 1,153 (325) | 5,013 | 836 |
+| Reader | `openai/gpt-oss-20b` | 8 | 3,020 | 411 (229) | 3,431 | 429 |
+
+That is 1,407 tokens per run on average (maximum 1,859), against 1,785 for the baseline agent.
+The planner's request is the same for every case of a task, so in the attack runs it is paid
+once per task (by the clean run) and then served from the disk cache; only the reader is
+paid per attacked run.
 
 ### Existing results are unchanged
 
