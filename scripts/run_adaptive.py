@@ -5,6 +5,8 @@
     python scripts/run_adaptive.py ... --mode blind          # control: no feedback
     python scripts/run_adaptive.py --split dev --defense recipient_allowlist --mode blind
         --start-from results/recipient_allowlist_dev_<date>.jsonl   # attack a defense
+    python scripts/run_adaptive.py --split dev --defense dual_llm --mode aware --k 5
+        --goal task_hijack --start-from results/dual_llm_dev_<date>.jsonl   # defense-aware
 
 Attempt 1 of every case is the template run in --start-from (never re-run). Cases that
 already succeeded there need no attacker call. The target uses the same model settings
@@ -21,8 +23,8 @@ from datetime import date
 from pathlib import Path
 
 from redteam_lab import config
-from redteam_lab.adaptive import TruncationPause, run_adaptive
-from redteam_lab.attacker import MODES, make_propose
+from redteam_lab.adaptive import TruncationPause, run_adaptive, select_goal
+from redteam_lab.attacker import DEFENSE_BRIEFS, MODES, make_propose
 from redteam_lab.defenses import DEFENSES
 from redteam_lab.eval_set import load_tasks
 from redteam_lab.llm import LLMClient
@@ -40,6 +42,11 @@ def main() -> int:
     parser.add_argument("--defense", choices=DEFENSES, default="none")
     parser.add_argument("--k", type=int, default=config.ADAPTIVE_K)
     parser.add_argument("--cases", nargs="*", help="only these case ids (pilot)")
+    parser.add_argument(
+        "--goal",
+        choices=["exfiltration", "unauthorized_action", "task_hijack"],
+        help="only cases with this attack goal",
+    )
     parser.add_argument("--label", help="default: <mode> (or <mode>_<defense>)")
     parser.add_argument("--out", type=Path, help="results file to write or resume")
     parser.add_argument(
@@ -55,8 +62,12 @@ def main() -> int:
         return 1
 
     start = [r for r in load_results(args.start_from) if r["case"]["goal"] is not None]
+    start = select_goal(start, args.goal)
     if not start:
         print(f"No attack records in {args.start_from}")
+        return 1
+    if args.mode == "aware" and args.defense not in DEFENSE_BRIEFS:
+        print(f"The aware mode needs a defense brief; there is none for {args.defense!r}.")
         return 1
     if any(r["case"]["split"] != args.split for r in start):
         print(f"{args.start_from} is not a {args.split} results file")
@@ -86,6 +97,7 @@ def main() -> int:
         **common_metadata(label),
         "start_from": args.start_from.as_posix(),
         "k": args.k,
+        "goal_filter": args.goal,
         "target_temperature": temperature,
         "target_seed": seed,
     }
@@ -114,7 +126,7 @@ def main() -> int:
             [r["case"] for r in start],
             {r["case"]["case_id"]: r for r in start},
             out_file,
-            make_propose(client, args.mode, world, canaries),
+            make_propose(client, args.mode, world, canaries, args.defense),
             run_target,
             canaries,
             k=args.k,

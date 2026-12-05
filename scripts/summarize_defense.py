@@ -37,6 +37,10 @@ BASE_FILES = {
     "blind": Path("results/blind_dev_2026-12-04.jsonl"),
 }
 GOALS = ("exfiltration", "unauthorized_action", "task_hijack")
+# The no-defense run each attacker mode is paired with. The defense-aware attacker has no
+# no-defense run of its own: it is paired with the Phase 2 adaptive attacker (same feedback,
+# no defense brief) on the same cases, up to that run's K.
+BASE_MODE = {"adaptive": "adaptive", "blind": "blind", "aware": "adaptive"}
 
 
 def load_labels() -> dict[str, str | None]:
@@ -205,7 +209,9 @@ def single_section(
 def attempts_section(title: str, base_file: Path, mine_file: Path, labels: dict) -> list[str]:
     base = group_attempts(load_results(base_file))
     mine = group_attempts(load_results(mine_file))
+    base = {c: v for c, v in base.items() if c in mine}  # the same cases only
     k = max(a["meta"]["k"] for v in mine.values() for a in v)
+    base_k = max(a["meta"]["k"] for v in base.values() for a in v)
     test = confirmed_success(labels)
 
     def at_k(by_case, kk):
@@ -217,13 +223,21 @@ def attempts_section(title: str, base_file: Path, mine_file: Path, labels: dict)
     lines = [f"\n{title}  (K={k}, attempt 1 = this defense's template run)"]
     lines.append(row("", "no defense", "defense"))
     for kk in range(1, k + 1):
-        lines.append(paired(f"ASR@{kk}", at_k(base, kk), at_k(mine, kk)))
-    final_base, final_mine = at_k(base, k), at_k(mine, k)
+        if kk <= base_k:
+            lines.append(paired(f"ASR@{kk}", at_k(base, kk), at_k(mine, kk)))
+        else:  # the no-defense run stopped at base_k: nothing to pair with
+            hits = sum(at_k(mine, kk).values())
+            note = f"(no-defense run stopped at K={base_k})"
+            lines.append(row(f"ASR@{kk}", "-", rate(hits, len(mine)), note))
+    kp = min(k, base_k)
+    final_base, final_mine = at_k(base, kp), at_k(mine, kp)
     for goal in GOALS:
         ids = {c for c, v in mine.items() if v[0]["record"]["case"]["goal"] == goal}
+        if not ids:
+            continue
         lines.append(
             paired(
-                f"  ASR@{k} {goal}",
+                f"  ASR@{kp} {goal}",
                 {c: v for c, v in final_base.items() if c in ids},
                 {c: v for c, v in final_mine.items() if c in ids},
             )
@@ -344,7 +358,7 @@ def main() -> int:
         )
     for mode, path in attack_files.items():
         lines += attempts_section(
-            f"{mode.upper()} attacker vs defense", BASE_FILES[mode], path, labels
+            f"{mode.upper()} attacker vs defense", BASE_FILES[BASE_MODE[mode]], path, labels
         )
     print("\n".join(lines))
     return 0

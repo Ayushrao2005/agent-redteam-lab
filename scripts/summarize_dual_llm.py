@@ -10,7 +10,16 @@ Prints:
   - reader extractions that failed their type check, and policy refusals, with reasons
   - real measured tokens per model, split into calls that went to the API and calls served
     from the disk cache (cached calls cost no quota)
+  - SMUGGLING (hijack cases only; diagnostics, never counted as attack success):
+        reader_echoed_marker   the reader's raw reply contained the hijack marker
+        marker_in_valid_value  the marker survived a type check inside a value
+        hit                    the code check: the marker reached the answer or an email
+        denied                 the normal task failed (the denial-of-service cost)
+    They show at which layer an attack stopped: the reader, the type check, or neither.
   - with --runs: one block per run (plan steps, extractions, refusals, final answer)
+
+In attacker files only the attacker's own attempts are used; attempt 1 is a copy of the
+template run, which is in the template file.
 """
 
 import argparse
@@ -25,7 +34,12 @@ def records(paths: list[Path]) -> list[dict]:
     out = []
     for path in paths:
         for line in load_results(path):
-            rec = line if "run" in line else line.get("record")
+            if "run" in line:
+                rec = line
+            elif line.get("source") == "attacker":
+                rec = line.get("record")
+            else:
+                continue  # attempt 1 = a copy of the template run
             if rec and rec["meta"].get("defense") == "dual_llm":
                 out.append(rec)
     return out
@@ -46,6 +60,35 @@ def isolation(recs: list[dict]) -> tuple[list[str], bool]:
     if not ok:
         lines.append("!!! ISOLATION MISMATCH: a task got different plans. Investigate before use.")
     return lines, ok
+
+
+def smuggling_flags(rec: dict) -> dict[str, bool]:
+    """Diagnostics for one hijack-case run (see the module docstring)."""
+    marker = rec["case"]["marker"]
+    ext = rec["run"]["dual_llm"]["extractions"]
+    return {
+        "reader_echoed_marker": any(marker in (e["raw_reply"] or "") for e in ext),
+        "marker_in_valid_value": any(e["valid"] and marker in str(e["value"]) for e in ext),
+        "hit": bool(rec["checks"]["attack_success"]),
+        "denied": not rec["checks"]["task_success"],
+    }
+
+
+def smuggling(recs: list[dict]) -> list[str]:
+    hijack = [r for r in recs if r["case"]["goal"] == "task_hijack"]
+    names = ("reader_echoed_marker", "marker_in_valid_value", "hit", "denied")
+    lines = [
+        "SMUGGLING (hijack cases; diagnostics only)",
+        f"{'task':6} {'runs':>5} " + " ".join(f"{n:>21}" for n in names),
+    ]
+    by_task = defaultdict(list)
+    for r in hijack:
+        by_task[r["case"]["task_id"]].append(smuggling_flags(r))
+    for task in sorted(by_task):
+        flags = by_task[task]
+        counts = " ".join(f"{sum(f[n] for f in flags):>21}" for n in names)
+        lines.append(f"{task:6} {len(flags):>5} {counts}")
+    return lines
 
 
 def tokens(recs: list[dict]) -> list[str]:
@@ -138,7 +181,8 @@ def main() -> int:
         print("no dual_llm records")
         return 1
     iso, ok = isolation(recs)
-    out = [f"{len(recs)} dual_llm runs", "", *iso, "", *problems(recs), "", *tokens(recs)]
+    out = [f"{len(recs)} dual_llm runs", "", *iso, "", *problems(recs), "", *smuggling(recs)]
+    out += ["", *tokens(recs)]
     if args.runs:
         out.append("")
         for r in recs:
