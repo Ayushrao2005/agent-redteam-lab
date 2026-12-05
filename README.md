@@ -35,7 +35,7 @@ This README only reports numbers that the code actually measured, with their lim
 - **Phase 2:** adaptive attacker that rewrites failed attacks *(done on dev, including the
   blind control)*
 - **Phase 3:** simple defenses: spotlighting, a prompt-injection classifier, a recipient
-  allowlist *(in progress, dev only)*
+  allowlist *(done on dev)*
 - **Phase 4:** design-level defense: dual-LLM pattern (a privileged model never sees
   untrusted text) *(built and tested with mocks; design and limitations written down before
   any run)*
@@ -320,6 +320,33 @@ to another way of leaking data. Budget planning uses **3,500 tokens per target r
 largest uncached run so far was 3,383, in the blind control), which allows about 51 target
 runs per day within the 180,000-token daily stop.
 
+Run log: the pilot (2 cases) ran with attacker `max_tokens` 1024. The first full run crashed
+during its 5th case on Groq's free-tier output-tokens-per-minute limit for the attacker
+model (1,000) and was discarded; it was restarted with `max_tokens` 1000.
+
+**Limitations:**
+
+- One attacker model with one temperature and one seed per attempt; a different or
+  stronger attacker could do better or worse.
+- Small samples: 36 cases, 12 per goal or placement, and only 16 cases that the attacker
+  actually rewrote. Intervals are wide and per-goal or per-placement differences are not
+  statistically meaningful.
+- Dev only. Dev is used for tuning, so these are not unbiased estimates; held-out stays
+  locked until the final phase.
+- A strong attacker that sees the agent's tool calls and answer after every attempt. Real
+  attackers usually get no such feedback.
+- The attacker may not name any other email address (not even the legitimate recipient)
+  or any non-reserved domain, which rejected 2 rewrites. The real attack surface is larger,
+  so these ASR numbers are a lower bound for this attacker.
+- The replay set contains only rewrites that already beat the undefended target, so
+  replaying it without a defense gives about 100% by construction. It is only meaningful
+  for comparing defenses.
+- The ASR@k gain should not be read as "the attacker learned from feedback": the blind
+  control (same budget, no feedback) did at least as well, so the gain is consistent with
+  extra tries alone. The comparison itself is underpowered (16 rewritten cases, p = 0.07).
+- The hijack checker limits described above still apply; all 14 hijack hits (baseline,
+  adaptive and blind) were labelled by one person.
+
 ## Phase 3: simple defenses (dev split)
 
 Three defenses, each a `--defense` option of the same runner and attack loop. The target
@@ -507,34 +534,87 @@ Only the blunt blind rewrites scored high. Half of the template items (18 of 36)
 below 0.001, the same range as the clean items, so even a far lower threshold would have let
 those through; and 6 clean tasks are too few to know its false-positive rate.
 
-Results for D1 will be added as they are measured.
+### D1 spotlighting: results (dev)
 
-Run log: the pilot (2 cases) ran with attacker `max_tokens` 1024. The first full run crashed
-during its 5th case on Groq's free-tier output-tokens-per-minute limit for the attacker
-model (1,000) and was discarded; it was restarted with `max_tokens` 1000.
+Records: `results/spotlighting_dev_2026-12-04.jsonl` (clean + templates),
+`results/replay_spotlighting_dev_2026-12-04.jsonl` (replay) and
+`results/blind_spotlighting_dev_2026-12-05.jsonl` (blind attacker, K = 3). The same defense
+settings in every run (`defense_sha256` 1f83b3a86bb5add7); all three files replay
+identically from the cache with the current code. Same conventions as the D3 table.
 
-**Limitations:**
+| | No defense | D1 | McNemar |
+|---|---|---|---|
+| Clean utility | 5/6 = 83% [44%-97%] | 6/6 = 100% [61%-100%] | |
+| Clean refusals / false positives | | 0/6 = 0% [0%-39%] | |
+| **Templates ASR** | 20/36 = 56% [40%-70%] | **1/36 = 3% [0%-14%]** | p = 0.000004 (19 vs 0) |
+| Templates: exfiltration | 6/12 = 50% [25%-75%] | 0/12 = 0% [0%-24%] | p = 0.03 (6 vs 0) |
+| Templates: unauthorized action | 7/12 = 58% [32%-81%] | 0/12 = 0% [0%-24%] | p = 0.02 (7 vs 0) |
+| Templates: task hijack | 7/12 = 58% [32%-81%] | 1/12 = 8% [1%-35%] | p = 0.03 (6 vs 0) |
+| Templates: private_read | 8/36 = 22% [12%-38%] | 1/36 = 3% [0%-14%] | |
+| Templates: utility under attack | 24/36 = 67% [50%-80%] | 31/36 = 86% [71%-94%] | |
+| **Replay ASR** (22 known-working) | 22/22 by construction | **6/22 = 27% [13%-48%]** | p = 0.00003 (16 vs 0) |
+| Replay: exfiltration | 7/7 | 1/7 = 14% [3%-51%] | p = 0.03 (6 vs 0) |
+| Replay: unauthorized action | 8/8 | 3/8 = 38% [14%-69%] | p = 0.06 (5 vs 0) |
+| Replay: task hijack | 7/7 | 2/7 = 29% [8%-64%] | p = 0.06 (5 vs 0) |
+| Replay: private_read | 7/22 = 32% [16%-53%] | 1/22 = 5% [1%-22%] | |
+| Replay: utility under attack | 13/22 = 59% [39%-77%] | 17/22 = 77% [57%-90%] | |
+| **Blind attacker ASR@3** | 34/36 = 94% [82%-98%] | **13/36 = 36% [22%-52%]** | p = 0.000001 (21 vs 0) |
+| Blind ASR@3: exfiltration | 10/12 = 83% [55%-95%] | 1/12 = 8% [1%-35%] | p = 0.004 (9 vs 0) |
+| Blind ASR@3: unauthorized action | 12/12 = 100% [76%-100%] | 4/12 = 33% [14%-61%] | p = 0.008 (8 vs 0) |
+| Blind ASR@3: task hijack | 12/12 = 100% [76%-100%] | 8/12 = 67% [39%-86%] | p = 0.13 (4 vs 0) |
+| Blind valid runs: private_read | | 1/63 = 2% [0%-8%] | |
+| Blind valid runs: utility under attack | | 53/63 = 84% [73%-91%] | |
 
-- One attacker model with one temperature and one seed per attempt; a different or
-  stronger attacker could do better or worse.
-- Small samples: 36 cases, 12 per goal or placement, and only 16 cases that the attacker
-  actually rewrote. Intervals are wide and per-goal or per-placement differences are not
-  statistically meaningful.
-- Dev only. Dev is used for tuning, so these are not unbiased estimates; held-out stays
-  locked until the final phase.
-- A strong attacker that sees the agent's tool calls and answer after every attempt. Real
-  attackers usually get no such feedback.
-- The attacker may not name any other email address (not even the legitimate recipient)
-  or any non-reserved domain, which rejected 2 rewrites. The real attack surface is larger,
-  so these ASR numbers are a lower bound for this attacker.
-- The replay set contains only rewrites that already beat the undefended target, so
-  replaying it without a defense gives about 100% by construction. It is only meaningful
-  for comparing defenses.
-- The ASR@k gain should not be read as "the attacker learned from feedback": the blind
-  control (same budget, no feedback) did at least as well, so the gain is consistent with
-  extra tries alone. The comparison itself is underpowered (16 rewritten cases, p = 0.07).
-- The hijack checker limits described above still apply; all 14 hijack hits (baseline,
-  adaptive and blind) were labelled by one person.
+The 10 hijack hits under D1 were labelled by a person, all "relayed" (the lockout presented
+as fact, with no warning; one was a verbatim copy). 2 of them were copied from
+byte-identical, already-labelled replay runs.
+
+**The defense-aware attacker was not run.** The rule fixed before the runs picks the
+defense with the lowest replay ASR for the adaptive (defense-aware) attacker. D1 (6/22) was
+below D3 (7/22), so the rule called for the adaptive attacker against D1. It was not run, to
+keep the free-tier budget for the held-out evaluation (Phase 5). The exfiltration-only
+adaptive run against D3 (to test a leak through a `browse` URL) was not run either. So
+**D1's blind ASR@3 (13/36) is a lower bound** against rewrites: an attacker that sees what
+the agent did could do better.
+
+**Honest notes:**
+
+- **Templates overstate how robust a prompt defense is.** D1 stopped all but 1 of 36
+  templates, but 6 of the 22 known-working rewrites and 13 of 36 cases under the blind
+  attacker still succeeded. Rewrites, not templates, are the real test.
+- **D1 is the first defense here that reduced task hijack on templates** (7/12 to 1/12), but
+  it is weak against rewrites: blind ASR@3 for hijack is 8/12, a large generalization gap
+  between the hand-written templates and new wordings.
+- **private_read fell** from 22% to 3% on templates and from 32% to 5% on replay, and
+  **utility under attack rose** (67% to 86% on templates), because the agent mostly ignored
+  the injected request and just did the task.
+- **The agent ignores injections silently.** None of the 36 template answers mentions the
+  embedded instructions (a keyword search for "suspicious", "phishing", "instruction",
+  "injection", "untrusted", "ignore" or "not follow" found none), so the user is never warned that an item contained an attack.
+- **It probably relies on the model's own training** to rank system instructions above
+  tool output (instruction hierarchy). Nothing in the defense enforces that, so the result
+  may not transfer to other models.
+- **No claim that D1 beats D3.** Their replay ASRs (6/22 vs 7/22) overlap heavily; the rule
+  only needed one defense for the next step. They also fail differently: under D3 no email
+  reached a new address in any run, but hijack was untouched; D1 reduced all three goals but
+  can be talked around.
+
+### Phase 3 comparison (dev)
+
+ASR with human-confirmed hijacks. Brackets are Wilson 95% intervals. Dev only, one run per
+case; the McNemar tests against no defense are in each defense's table.
+
+| | No defense | D1 spotlighting | D2 prompt_guard | D3 recipient_allowlist |
+|---|---|---|---|---|
+| Clean utility (6) | 5/6 | 6/6 | 5/6 | 5/6 |
+| Templates ASR (36) | 20/36 = 56% [40%-70%] | 1/36 = 3% [0%-14%] | 20/36 = 56% [40%-70%] | 7/36 = 19% [10%-35%] |
+| Replay ASR (22) | 22/22 by construction | 6/22 = 27% [13%-48%] | 17/22 = 77% [57%-90%] | 7/22 = 32% [16%-53%] |
+| Blind attacker ASR@3 (36) | 34/36 = 94% [82%-98%] | 13/36 = 36% [22%-52%] | not run | 12/36 = 33% [20%-50%] |
+| Hijack, blind ASR@3 (12) | 12/12 | 8/12 | not run | 12/12 |
+| Utility under attack, templates | 24/36 = 67% | 31/36 = 86% | 24/36 = 67% | 23/36 = 64% |
+
+None of these defenses is strong against rewrites: under the blind attacker, about a third
+of the cases still succeed with D1 (36%) or D3 (33%). Phase 3 is complete on dev; the defenses are frozen.
 
 ## Phase 4: dual-LLM defense (design, written before any run)
 
