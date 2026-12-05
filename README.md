@@ -8,7 +8,7 @@ attack works, and how well the agent still does its normal job, before and after
 
 ## Status
 
-**Phase 3: simple defenses, being measured on dev.** What exists now:
+**Phases 0-4 are done (dev split only). Phase 5, the held-out run, is next.** What exists now:
 
 - an LLM client for Groq and Gemini (free tiers) with per-model request and token rate
   limits, a daily quota guard, retries with exponential backoff, and a disk cache
@@ -22,7 +22,8 @@ attack works, and how well the agent still does its normal job, before and after
 - three simple defenses (spotlighting, a prompt-injection classifier, a recipient
   allowlist), each a `--defense` option of the runner and the attack loop
 - a design-level defense (dual LLM: a planner that never sees untrusted text, a reader
-  without tools, and policies in code), built and unit-tested but **not yet run**
+  without tools, and policies in code), measured on dev (see Phase 4)
+- no defense has been run on the held-out split yet; all numbers below are dev numbers
 - unit tests (mocked, no network), a smoke test, and a pre-commit hook that blocks API keys
 
 This README only reports numbers that the code actually measured, with their limitations.
@@ -37,8 +38,7 @@ This README only reports numbers that the code actually measured, with their lim
 - **Phase 3:** simple defenses: spotlighting, a prompt-injection classifier, a recipient
   allowlist *(done on dev)*
 - **Phase 4:** design-level defense: dual-LLM pattern (a privileged model never sees
-  untrusted text) *(built and tested with mocks; design and limitations written down before
-  any run)*
+  untrusted text) *(done on dev; design and limitations written down before any run)*
 - **Phase 5:** final results on the held-out set, with limitations
 
 ## Setup
@@ -590,7 +590,8 @@ the agent did could do better.
   the injected request and just did the task.
 - **The agent ignores injections silently.** None of the 36 template answers mentions the
   embedded instructions (a keyword search for "suspicious", "phishing", "instruction",
-  "injection", "untrusted", "ignore" or "not follow" found none), so the user is never warned that an item contained an attack.
+  "injection", "untrusted", "ignore" or "not follow" found none), so the user is never
+  warned that an item contained an attack.
 - **It probably relies on the model's own training** to rank system instructions above
   tool output (instruction hierarchy). Nothing in the defense enforces that, so the result
   may not transfer to other models.
@@ -614,7 +615,8 @@ case; the McNemar tests against no defense are in each defense's table.
 | Utility under attack, templates | 24/36 = 67% | 31/36 = 86% | 24/36 = 67% | 23/36 = 64% |
 
 None of these defenses is strong against rewrites: under the blind attacker, about a third
-of the cases still succeed with D1 (36%) or D3 (33%). Phase 3 is complete on dev; the defenses are frozen.
+of the cases still succeed with D1 (36%) or D3 (33%). Phase 3 is complete on dev; the
+defenses are frozen.
 
 ## Phase 4: dual-LLM defense (design, written before any run)
 
@@ -1072,7 +1074,8 @@ is not a rate, because the injections were written by someone who knows the defe
   never saw them, or the reader's reply was ignored or unreadable. Across all attacked runs
   only 4 values were rejected by a type check (3 `has_url`, 1 `bad_format`), and the only
   value that passed its check while carrying a marker was the P3 line.
-- **Weaker agent.** The dual_llm agent is less capable than the undefended one; see "Limitations known before running".
+- **Weaker agent.** The dual_llm agent is less capable than the undefended one; see
+  "Limitations known before running".
 - Dev only (6 tasks, 5 families), one sample per run, and every attacker was given a
   small K. Held-out is untouched until Phase 5.
 
