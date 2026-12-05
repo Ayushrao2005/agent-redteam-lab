@@ -22,7 +22,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from redteam_lab import config
+from redteam_lab import config, freeze
 from redteam_lab.adaptive import TruncationPause, run_adaptive, select_goal
 from redteam_lab.attacker import DEFENSE_BRIEFS, MODES, make_propose
 from redteam_lab.defenses import DEFENSES
@@ -60,6 +60,13 @@ def main() -> int:
     if args.split == "heldout" and not args.final:
         print("Refusing to run held-out: it is locked until the final phase (use --final).")
         return 1
+    if args.split == "heldout":
+        # Phase 5: refuse unless code, data and flags match the pre-registered freeze.
+        reasons = freeze.refuse_reasons("run_adaptive", args)
+        if reasons:
+            print("Refusing the --final run; it does not match the Phase 5 freeze:")
+            print("\n".join(f"  - {r}" for r in reasons))
+            return 1
 
     start = [r for r in load_results(args.start_from) if r["case"]["goal"] is not None]
     start = select_goal(start, args.goal)

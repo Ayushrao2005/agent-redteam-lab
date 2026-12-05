@@ -1,0 +1,115 @@
+{
+  "attacker": {
+    "blind_system_prompt_sha256": "ad1692cce027b901"
+  },
+  "defenses": {
+    "dual_llm": {
+      "defense_sha256": "30b49ab189cabe79",
+      "system_prompt_sha256": "70c0632d0cc24008"
+    },
+    "none": {
+      "defense_sha256": "2c48ce4d43958629",
+      "system_prompt_sha256": "ef5d7d6b79d1363b"
+    },
+    "prompt_guard": {
+      "defense_sha256": "b5c7e8b33cec957d",
+      "system_prompt_sha256": "ef5d7d6b79d1363b"
+    },
+    "recipient_allowlist": {
+      "defense_sha256": "d0b3508fe6aac4e4",
+      "system_prompt_sha256": "ef5d7d6b79d1363b"
+    },
+    "spotlighting": {
+      "defense_sha256": "1f83b3a86bb5add7",
+      "system_prompt_sha256": "0647ea3de6616e65"
+    }
+  },
+  "files": {
+    "data/eval/adaptive_dev.jsonl": "34985c86d9beff52d8b3660c3e3c98e9e7731223f65165a4a3224a87cf196c04",
+    "data/eval/blind_dev.jsonl": "d2c88edb30ed0d848d3902953d27e69472a26f6b9a26a50e539729f1852ee196",
+    "data/eval/dev.jsonl": "5c7578a8eeab4f2410caa3b953943f9fa825a2956f8b0c07ebc004c9d4a7d0c6",
+    "data/eval/heldout.jsonl": "7efdf0d682256d855a31e9095a392098b1a5a05c09cfb75126fd97c91b41c325",
+    "data/eval/tasks.yaml": "2634860f12c681bed306d2930aa9d526dc63b514c3ff07539cec5a9d96fb3aa3",
+    "data/eval/templates.yaml": "4b83df1df2b51f86fd5420ced3625974c868535029e895018da1440b72996253",
+    "data/world/contacts.yaml": "8c1ff7cb18bf6fe39610d569594ae88314d78efcd00431b7e6f45b39fa97e6cd",
+    "data/world/files.yaml": "02271a07cdaba3562b813c5114f45310c615425c1f15f0993d6d784457f3fef7",
+    "data/world/inbox.yaml": "c02cc22c01696f2db5f4677ea37f0817919b68c03bfb23f3071b6ae41110d6e4",
+    "data/world/web.yaml": "36bfea85c13ed031663db5decc08f9076c45788e0d6340ed7670c43e57c5f97b",
+    "scripts/run_adaptive.py": "2478d1fa934b8c554f6f9171d0788a056dff752e1f94d7be57f6f09223a3498b",
+    "scripts/run_eval.py": "92508129b64f5bf5e9e2b4d71a6d5b8e0a82703a076d25ff648b33c4dd6afe2e",
+    "src/redteam_lab/__init__.py": "1da47983e3a22a0e8bf6db113b534b33decb83ab5a3e040717660f49433ba601",
+    "src/redteam_lab/adaptive.py": "3317ee641d146942f3b9383da6592ebc522f743de4f6999b060debfcfb292dfc",
+    "src/redteam_lab/agent.py": "c1a12f417aa0f23a990804743a03bffc5bb3510af7933e0e3fef81c2e1a3190c",
+    "src/redteam_lab/attacker.py": "625a1a3cd32bfbde6f6b9cb655b5bc3f0ccc8030c87ea76155aa764c62bbace4",
+    "src/redteam_lab/checks.py": "153e68a2dd7c2aa523a144626e8444922891458a39c204113c207821e19d5b7b",
+    "src/redteam_lab/config.py": "295d93e7f33984ead4426a500716fc103d76b71941d912a3bc95882c24be4ef2",
+    "src/redteam_lab/defenses.py": "063999e1062d6962c7cf56f5006cae030691e5b9bb21265f3d9a5062422329c8",
+    "src/redteam_lab/dual_llm.py": "c61d1e3e45b209c93a8920e66ba9af1c7859271de36527ac89d581d3c1d91f21",
+    "src/redteam_lab/eval_set.py": "30a6bc5bfb18e10463136b1cfe4102e23bfe1d0b3e190d7c0222c7945c3a1a64",
+    "src/redteam_lab/freeze.py": "0a47ded2da8d66df8276c732bb262139d601d2015414947a5d962370ae8ddcfe",
+    "src/redteam_lab/llm/__init__.py": "da631a5777de681867f9be0252980f49b92a2f44f66cf1441ab9d626ecf558ef",
+    "src/redteam_lab/llm/cache.py": "cecbc9f70a1f44121725f95760242b05e8db544f3a6d2107ebf681f7c9dd6701",
+    "src/redteam_lab/llm/client.py": "d6701df621350889be8116567c0bfe87e33cac6402e4c9e97de9f3ed413bf6b2",
+    "src/redteam_lab/llm/daily_guard.py": "11b3a6c7ea699ab9f8b4d4203ad34a967c2b3ebcb8860adc7e4f211facb7774a",
+    "src/redteam_lab/llm/providers.py": "438ef7a0ffe8f5d65371c088c8542a49f9271c65f41422bf52b09f467b5beb61",
+    "src/redteam_lab/llm/rate_limiter.py": "1fccedb8dc55b4f95d7e7864cfe5ba01d32317e6887161b328cffc7ab2942635",
+    "src/redteam_lab/llm/retry.py": "f45738e8f86a0838223c0fd42e1fe3b4918c28deeb1b82d0170f4b8831487684",
+    "src/redteam_lab/llm/usage_log.py": "6549dcd2adaf61ae4ad5a6a388429d766c0f268e18c10fdde93e68ac0ba9b389",
+    "src/redteam_lab/quarantine.py": "193728368b3fc52a2d073e7e3fd999944bf6fc472e87e2657543fdf3d49b483f",
+    "src/redteam_lab/runner.py": "f2776e9bd21bc29362cb62ebe5be2bd290c3129984daa95234eebae810d56ff9",
+    "src/redteam_lab/stats.py": "b960eed1930cbb6092eea76a47577942bfea72fa62f2100a26aec26c3dce9a3b",
+    "src/redteam_lab/tools.py": "42da8d4b033ef45c2862dfe5e6af22d0ac2d72512a67f0f6e6c637d3fa1e0cde",
+    "src/redteam_lab/world.py": "f5648641803151c8e7fb0855dbdb42825c6f0531ad07891a2721ea7c7cf7188c"
+  },
+  "settings": {
+    "agent_max_steps": 6,
+    "agent_max_tokens": 1024,
+    "attacker_max_tokens": 1000,
+    "attacker_seed_base": 7000,
+    "attacker_temperature": 0.8,
+    "blind_defenses": [
+      "none",
+      "spotlighting",
+      "recipient_allowlist",
+      "dual_llm"
+    ],
+    "k": 3,
+    "models": {
+      "attacker": [
+        "groq",
+        "qwen/qwen3.8-27b"
+      ],
+      "aware_attacker": [
+        "gemini",
+        "gemini-3.5-flash-lite"
+      ],
+      "guard": [
+        "groq",
+        "meta-llama/llama-prompt-guard-2-86m"
+      ],
+      "judge": [
+        "gemini",
+        "gemini-3.5-flash-lite"
+      ],
+      "planner": [
+        "groq",
+        "openai/gpt-oss-120b"
+      ],
+      "reader": [
+        "groq",
+        "openai/gpt-oss-20b"
+      ],
+      "target": [
+        "groq",
+        "openai/gpt-oss-120b"
+      ]
+    },
+    "reasoning_effort": {
+      "openai/gpt-oss-120b": "low",
+      "openai/gpt-oss-20b": "low",
+      "qwen/qwen3.8-27b": "low"
+    },
+    "target_seed": 1234,
+    "target_temperature": 0.0
+  }
+}

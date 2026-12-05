@@ -16,7 +16,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from redteam_lab import config
+from redteam_lab import config, freeze
 from redteam_lab.defenses import DEFENSES
 from redteam_lab.llm import LLMClient
 from redteam_lab.llm.retry import QuotaExhaustedError
@@ -40,6 +40,13 @@ def main() -> int:
     if args.split == "heldout" and not args.final:
         print("Refusing to run held-out: it is locked until the final phase (use --final).")
         return 1
+    if args.split == "heldout":
+        # Phase 5: refuse unless code, data and flags match the pre-registered freeze.
+        reasons = freeze.refuse_reasons("run_eval", args)
+        if reasons:
+            print("Refusing the --final run; it does not match the Phase 5 freeze:")
+            print("\n".join(f"  - {r}" for r in reasons))
+            return 1
 
     if args.replay and args.split != "dev":
         print("The replay set is dev only.")
