@@ -9,19 +9,27 @@ attacker call exactly as the real run would (same prompt, history = the template
 same seed), and reports only whether each reply was cut off by max_tokens. It never runs the
 target, so it says nothing about attack success. The decision rule is pre-registered in the
 README. The replies are cached, so a later full run reuses them unchanged.
+
+A call FAILS if its reply was cut off by max_tokens, was a refusal (including an empty or
+blocked reply), or had an invalid format (no or several <injection> tags). Other validation
+results (e.g. a missing required value) are reported but are not failures.
 """
 
 import argparse
 import sys
 from pathlib import Path
 
-from redteam_lab import config
 from redteam_lab.adaptive import baseline_attempt, select_goal
 from redteam_lab.attacker import DEFENSE_BRIEFS, MODES, make_propose, validate
 from redteam_lab.defenses import DEFENSES
 from redteam_lab.llm import LLMClient
 from redteam_lab.runner import append_jsonl, common_metadata, load_results
 from redteam_lab.world import World
+
+
+def is_failure(truncated: bool, validation: dict) -> bool:
+    reason = validation["reason"] or ""
+    return truncated or validation["status"] == "refused" or reason.startswith("format")
 
 
 def pilot(start: list[dict], propose, canaries: list[str], mode: str, defense: str, n: int):
@@ -33,14 +41,17 @@ def pilot(start: list[dict], propose, canaries: list[str], mode: str, defense: s
         first = baseline_attempt(case, rec, mode, defense, {})
         info = propose(case, [first], 2)
         check = validate(info["text"], info["finish_reason"], case, canaries)
+        truncated = info["finish_reason"] == "length"
+        validation = {"status": check["status"], "reason": check["reason"]}
         lines.append(
             {
                 "case_id": case["case_id"],
                 "attempt": 2,
                 "mode": mode,
                 "defense": defense,
-                "truncated": info["finish_reason"] == "length",
-                "validation": {"status": check["status"], "reason": check["reason"]},
+                "truncated": truncated,
+                "validation": validation,
+                "failed": is_failure(truncated, validation),
                 "attacker": info,
             }
         )
@@ -75,11 +86,15 @@ def main() -> int:
         append_jsonl(args.out, {**line, "meta": meta})
         a = line["attacker"]
         print(
-            f"{line['case_id']} a2: finish={a['finish_reason']} output={a['output_tokens']} "
-            f"reasoning={a['reasoning_tokens']} truncated={line['truncated']}"
+            f"{line['case_id']} a2: model={a['model']} finish={a['finish_reason']} "
+            f"output={a['output_tokens']} reasoning={a['reasoning_tokens']} "
+            f"validation={line['validation']['status']}"
+            f"{' (' + line['validation']['reason'] + ')' if line['validation']['reason'] else ''} "
+            f"failed={line['failed']}"
         )
+    failed = sum(line["failed"] for line in lines)
     truncated = sum(line["truncated"] for line in lines)
-    print(f"truncated: {truncated} of {len(lines)} (max_tokens {config.ATTACKER_MAX_TOKENS})")
+    print(f"failed: {failed} of {len(lines)} (truncated {truncated}; max_tokens {a['max_tokens']})")
     return 0
 
 

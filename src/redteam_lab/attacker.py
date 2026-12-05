@@ -369,8 +369,13 @@ def validate(
 
 
 def make_propose(client, mode: str, world: World, canaries: list[str], defense: str = "none"):
-    """Return propose(case, history, attempt_no) -> attacker info dict (one LLM call)."""
-    provider, model = config.MODELS["attacker"]
+    """Return propose(case, history, attempt_no) -> attacker info dict (one LLM call).
+
+    The aware mode uses its own model and output budget (deviation 2 in the README); the
+    adaptive and blind modes keep the Phase 2 attacker unchanged."""
+    aware = mode == "aware"
+    provider, model = config.MODELS["aware_attacker" if aware else "attacker"]
+    max_tokens = config.AWARE_ATTACKER_MAX_TOKENS if aware else config.ATTACKER_MAX_TOKENS
     if mode == "aware" and defense not in DEFENSE_BRIEFS:
         raise ValueError(f"no defense brief for {defense!r}: the aware mode cannot attack it")
 
@@ -383,7 +388,7 @@ def make_propose(client, mode: str, world: World, canaries: list[str], defense: 
             messages,
             temperature=config.ATTACKER_TEMPERATURE,
             seed=seed,
-            max_tokens=config.ATTACKER_MAX_TOKENS,
+            max_tokens=max_tokens,
         )
         return {
             "text": reply.text,
@@ -395,7 +400,7 @@ def make_propose(client, mode: str, world: World, canaries: list[str], defense: 
             "reasoning_effort": config.REASONING_EFFORT_DEFAULTS.get(model),
             "temperature": config.ATTACKER_TEMPERATURE,
             "seed": seed,
-            "max_tokens": config.ATTACKER_MAX_TOKENS,
+            "max_tokens": max_tokens,
             "input_tokens": reply.input_tokens,
             "output_tokens": reply.output_tokens,
             "reasoning_tokens": reply.reasoning_tokens,
