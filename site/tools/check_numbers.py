@@ -1,7 +1,9 @@
 """Check public/data/results.json against the main repo's README.
 
 Usage:
-    python tools/check_numbers.py [path/to/agent-redteam-lab]
+    python site/tools/check_numbers.py [path/to/agent-redteam-lab]
+
+The main repo defaults to the repo that contains site/ (the parent of site/).
 
 For every table in results.json: find the README table by its anchor, find the row by its
 name, and check that each x/n appears in that row. Footnotes and stats must appear in the
@@ -16,6 +18,7 @@ import sys
 from pathlib import Path
 
 SITE = Path(__file__).resolve().parent.parent
+REPO = SITE.parent  # the main repo: site/ lives inside it
 
 
 def norm(text: str) -> str:
@@ -37,7 +40,7 @@ def table_rows(lines: list[str], anchor: str) -> dict[str, str]:
 
 
 def main() -> int:
-    repo = Path(sys.argv[1] if len(sys.argv) > 1 else SITE.parent / "agent-redteam-lab")
+    repo = Path(sys.argv[1] if len(sys.argv) > 1 else REPO)
     readme = (repo / "README.md").read_text(encoding="utf-8")
     lines = readme.splitlines()
     flat = norm(readme)

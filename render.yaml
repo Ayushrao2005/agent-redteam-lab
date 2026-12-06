@@ -1,11 +1,18 @@
-# Render Blueprint: a static site served straight from ./public. There is no build step;
-# Render's spec requires a buildCommand, so it only prints a line.
+# Render Blueprint: the project site, a static site served straight from site/public.
+# There is no build step; Render's spec requires a buildCommand, so it only prints a line.
+# rootDir makes site/ the service's root (staticPublishPath is relative to it). The
+# buildFilter paths are relative to the repo root: only changes under site/ redeploy,
+# so commits to the research code never trigger a deploy.
 services:
   - type: web
     name: agent-redteam-lab
     runtime: static
+    rootDir: site
     buildCommand: echo "static site, no build step"
     staticPublishPath: ./public
+    buildFilter:
+      paths:
+        - site/**
     headers:
       - path: /*
         name: Content-Security-Policy

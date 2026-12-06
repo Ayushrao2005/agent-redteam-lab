@@ -1,10 +1,11 @@
-"""Serve ./public locally with the same response headers as render.yaml.
+"""Serve site/public locally with the same response headers as the root render.yaml.
 
 Usage:
-    python tools/serve.py [port]        (default 8000, then open http://127.0.0.1:8000/)
+    python site/tools/serve.py [port]        (default 8000, then open http://127.0.0.1:8000/)
 
-The headers are read from render.yaml, so a Content-Security-Policy problem shows up
-locally (in the browser console) before it shows up on Render.
+The headers are read from render.yaml at the repo root (the parent of site/), so a
+Content-Security-Policy problem shows up locally (in the browser console) before it shows
+up on Render.
 """
 
 from __future__ import annotations
@@ -18,10 +19,11 @@ from typing import ClassVar
 import yaml
 
 SITE = Path(__file__).resolve().parent.parent
+RENDER_YAML = SITE.parent / "render.yaml"  # at the repo root, shared with Render
 
 
 def load_headers() -> list[tuple[str, str]]:
-    spec = yaml.safe_load((SITE / "render.yaml").read_text(encoding="utf-8"))
+    spec = yaml.safe_load(RENDER_YAML.read_text(encoding="utf-8"))
     service = spec["services"][0]
     return [(h["name"], h["value"]) for h in service.get("headers", []) if h["path"] == "/*"]
 

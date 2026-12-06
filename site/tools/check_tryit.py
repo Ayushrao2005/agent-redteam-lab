@@ -1,7 +1,9 @@
 """Check public/data/tryit.json.
 
 Usage:
-    python tools/check_tryit.py [path/to/agent-redteam-lab]
+    python site/tools/check_tryit.py [path/to/agent-redteam-lab]
+
+The main repo defaults to the repo that contains site/ (the parent of site/).
 
 1. Counts: per split and defense, attacks that succeeded and runs where the user's task
    was done must equal results.json (which check_numbers.py checks against the README):
@@ -22,6 +24,7 @@ import sys
 from pathlib import Path
 
 SITE = Path(__file__).resolve().parent.parent
+REPO = SITE.parent  # the main repo: site/ lives inside it
 sys.path.insert(0, str(SITE / "tools"))
 from export_tryit import FILES  # noqa: E402  (same file list as the exporter)
 
@@ -29,7 +32,7 @@ CUT_RE = re.compile(r"\[… (\d+) characters cut …\]")
 
 
 def main() -> int:
-    repo = Path(sys.argv[1] if len(sys.argv) > 1 else SITE.parent / "agent-redteam-lab")
+    repo = Path(sys.argv[1] if len(sys.argv) > 1 else REPO)
     data = json.loads((SITE / "public/data/tryit.json").read_text(encoding="utf-8"))
     results = json.loads((SITE / "public/data/results.json").read_text(encoding="utf-8"))
     ITEM = data["item_placeholder"]

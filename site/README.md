@@ -1,6 +1,6 @@
 # agent-redteam-lab · project site
 
-The website for [agent-redteam-lab](https://github.com/Ayushrao2005/agent-redteam-lab), a
+The website for agent-redteam-lab (this repo; see the [main README](../README.md)), a
 sandboxed lab that measures indirect prompt injection against a tool-using LLM agent, with
 three simple defenses and a dual-LLM design, on a dev split and a locked held-out split.
 
@@ -13,20 +13,22 @@ Plain HTML, CSS and JavaScript modules, with no build step and no external reque
 
 ## View it locally
 
+From the repo root:
+
 ```
-python tools/serve.py
+python site/tools/serve.py
 ```
 
-Then open http://127.0.0.1:8000/. This serves `public/` with the same security headers as
-`render.yaml` (Content-Security-Policy and others), so header problems show up in the
+Then open http://127.0.0.1:8000/. This serves `site/public/` with the same security headers
+as the root [`render.yaml`](../render.yaml) (Content-Security-Policy and others), so header problems show up in the
 browser console. It needs Python 3.11 and PyYAML (`pip install pyyaml`). Opening
 `index.html` straight from disk does not work, because the page fetches its JSON files.
 
 ## Where the data comes from
 
 Every number and every replayed line comes from the main repo's README and results files.
-The scripts below only read the main repo. They expect it next to this one
-(`../agent-redteam-lab`), or take its path as an argument.
+The scripts below only read the main repo, which is the parent folder of `site/`. They can
+also take another path to it as an argument. Paths below are relative to `site/`.
 
 | Script | What it does |
 |---|---|
@@ -35,13 +37,13 @@ The scripts below only read the main repo. They expect it next to this one
 | `tools/check_numbers.py` | Checks every count in `public/data/results.json` (the charts and tables) against its row in the main README, plus the footnotes and statistics, word for word. |
 | `tools/check_tryit.py` | Checks that the picker's ✗/✓ counts per split and defense equal the README tables, that every case's injected text appears in full in its item, and that every exported run matches its source record. |
 
-After any change in the main repo's results:
+After any change in the main repo's results, from the repo root:
 
 ```
-python tools/export_data.py
-python tools/export_tryit.py
-python tools/check_numbers.py
-python tools/check_tryit.py
+python site/tools/export_data.py
+python site/tools/export_tryit.py
+python site/tools/check_numbers.py
+python site/tools/check_tryit.py
 ```
 
 A hijack counts as a success only when a person labelled it "relayed", the same rule as
@@ -49,12 +51,15 @@ the main README.
 
 ## Deploying
 
-`render.yaml` describes a Render static site that publishes `./public` with no build step,
-and sets the response headers for every path.
+[`render.yaml`](../render.yaml), at the repo root, describes a Render static site with
+`rootDir: site` that publishes `site/public` with no build step, and sets the response
+headers for every path. Its build filter (`site/**`) means only changes under `site/`
+trigger a redeploy.
 
 ## Licenses
 
-- Code and content: MIT, see [LICENSE](LICENSE).
+- Code and content: MIT, the same license as the whole repo, see the root
+  [LICENSE](../LICENSE).
 - Fonts, self-hosted under the SIL Open Font License 1.1:
   [Inter](https://github.com/rsms/inter) (`public/fonts/OFL-inter.txt`) and
   [IBM Plex Mono](https://github.com/IBM/plex) (`public/fonts/OFL-ibm-plex-mono.txt`).

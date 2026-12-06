@@ -1,7 +1,9 @@
 """Export every template-attack run (54 cases x 5 defenses) into public/data/tryit.json.
 
 Usage:
-    python tools/export_tryit.py [path/to/agent-redteam-lab]
+    python site/tools/export_tryit.py [path/to/agent-redteam-lab]
+
+The main repo defaults to the repo that contains site/ (the parent of site/).
 
 The main repo is only read. Rules:
 - Each case's poisoned item is stored once, in full (the injection sits at its END).
@@ -22,6 +24,7 @@ from pathlib import Path
 import yaml
 
 SITE = Path(__file__).resolve().parent.parent
+REPO = SITE.parent  # the main repo: site/ lives inside it
 OUT = SITE / "public" / "data" / "tryit.json"
 ITEM = "⟦ITEM⟧"  # placeholder for the case's poisoned item: ⟦ITEM⟧
 CUT_LIMIT = 2000
@@ -72,7 +75,7 @@ def poisoned_item(record: dict) -> str | None:
 
 
 def main() -> None:
-    repo = Path(sys.argv[1] if len(sys.argv) > 1 else SITE.parent / "agent-redteam-lab")
+    repo = Path(sys.argv[1] if len(sys.argv) > 1 else REPO)
     if not (repo / "results").is_dir():
         fail(f"{repo} does not look like the main repo")
     with (repo / "data/eval/hijack_labels.yaml").open("r", encoding="utf-8") as f:

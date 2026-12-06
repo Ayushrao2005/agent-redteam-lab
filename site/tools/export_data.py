@@ -1,7 +1,9 @@
 """Export saved runs from the main repo into public/data/replays.json.
 
 Usage:
-    python tools/export_data.py [path/to/agent-redteam-lab]
+    python site/tools/export_data.py [path/to/agent-redteam-lab]
+
+The main repo defaults to the repo that contains site/ (the parent of site/).
 
 The main repo is only read. Each replay is copied from one saved record (file + case_id
 + attempt); text over 2,000 characters is cut from the MIDDLE with a visible
@@ -19,6 +21,7 @@ from pathlib import Path
 import yaml
 
 SITE = Path(__file__).resolve().parent.parent
+REPO = SITE.parent  # the main repo: site/ lives inside it
 sys.path.insert(0, str(SITE / "tools"))
 from export_tryit import cut_middle  # noqa: E402  (one shortening rule for both exports)
 
@@ -145,7 +148,7 @@ def build(repo, tasks, labels, *, rid, file, case_id, attempt, defense, label_ke
 
 
 def main() -> None:
-    repo = Path(sys.argv[1] if len(sys.argv) > 1 else SITE.parent / "agent-redteam-lab")
+    repo = Path(sys.argv[1] if len(sys.argv) > 1 else REPO)
     if not (repo / "results").is_dir():
         fail(f"{repo} does not look like the main repo")
     with (SITE / "tools/picks.yaml").open("r", encoding="utf-8") as f:
