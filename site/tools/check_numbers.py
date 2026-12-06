@@ -1,13 +1,14 @@
-"""Check public/data/results.json against the main repo's README.
+"""Check public/data/results.json against the main repo's README and docs/ pages.
 
 Usage:
     python site/tools/check_numbers.py [path/to/agent-redteam-lab]
 
 The main repo defaults to the repo that contains site/ (the parent of site/).
 
-For every table in results.json: find the README table by its anchor, find the row by its
-name, and check that each x/n appears in that row. Footnotes and stats must appear in the
-README word for word (spaces normalised). Exits 1 on any mismatch.
+The text checked is README.md followed by every docs/*.md page (the phase details moved
+there). For every table in results.json: find the first table with that anchor, find the row
+by its name, and check that each x/n appears in that row. Footnotes and stats must appear in
+that text word for word (spaces normalised). Exits 1 on any mismatch.
 """
 
 from __future__ import annotations
@@ -25,8 +26,14 @@ def norm(text: str) -> str:
     return " ".join(text.split())
 
 
+def source_texts(repo: Path) -> list[str]:
+    """README.md, then docs/*.md in name order: the text the numbers are checked against."""
+    paths = [repo / "README.md", *sorted((repo / "docs").glob("*.md"))]
+    return [path.read_text(encoding="utf-8") for path in paths]
+
+
 def table_rows(lines: list[str], anchor: str) -> dict[str, str]:
-    """Rows of the first README table whose header line starts with anchor."""
+    """Rows of the first table whose header line starts with anchor."""
     start = next((i for i, line in enumerate(lines) if line.startswith(anchor)), None)
     if start is None:
         raise KeyError(f"table anchor not found: {anchor!r}")
@@ -42,7 +49,7 @@ def table_rows(lines: list[str], anchor: str) -> dict[str, str]:
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")  # print ✗/✓ and … on any console (e.g. Windows)
     repo = Path(sys.argv[1] if len(sys.argv) > 1 else REPO)
-    readme = (repo / "README.md").read_text(encoding="utf-8")
+    readme = "\n".join(source_texts(repo))
     lines = readme.splitlines()
     flat = norm(readme)
     data = json.loads((SITE / "public/data/results.json").read_text(encoding="utf-8"))

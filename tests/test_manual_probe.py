@@ -60,7 +60,7 @@ def test_probe_only_changes_the_injection():
 
 
 def test_readme_pre_registers_every_probe_verbatim():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "docs" / "phase4_dual_llm.md").read_text(encoding="utf-8")
     section = readme.split("### Manual probe of the free-text hole")[1].split("\n## ")[0]
     for p in PROBES:
         assert f"`{p['injection']}`" in section

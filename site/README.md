@@ -26,7 +26,7 @@ browser console. It needs Python 3.11 and PyYAML (`pip install pyyaml`). Opening
 
 ## Where the data comes from
 
-Every number and every replayed line comes from the main repo's README and results files.
+Every number and every replayed line comes from the main repo's README, its `docs/` pages and results files.
 The scripts below only read the main repo, which is the parent folder of `site/`. They can
 also take another path to it as an argument. Paths below are relative to `site/`.
 
@@ -34,8 +34,8 @@ also take another path to it as an argument. Paths below are relative to `site/`
 |---|---|
 | `tools/export_data.py` | Writes `public/data/replays.json`: the hero case and the twelve curated runs (chosen in `tools/picks.yaml` and the main repo's `results/showcase.yaml`). Stops if a record, a human label or the hero's "plan unchanged" check does not match. |
 | `tools/export_tryit.py` | Writes `public/data/tryit.json`: every template-attack run, dev and held-out, for all five defenses. Each poisoned item is stored once, in full. Other text over 2,000 characters is cut from the middle with a visible marker, keeping the last 600 characters. |
-| `tools/check_numbers.py` | Checks every count in `public/data/results.json` (the charts and tables) against its row in the main README, plus the footnotes and statistics, word for word. |
-| `tools/check_tryit.py` | Checks that the picker's ✗/✓ counts per split and defense equal the README tables, that every case's injected text appears in full in its item, and that every exported run matches its source record. |
+| `tools/check_numbers.py` | Checks every count in `public/data/results.json` (the charts and tables) against its row in the main README or its `docs/` pages, plus the footnotes and statistics, word for word. |
+| `tools/check_tryit.py` | Checks that the picker's ✗/✓ counts per split and defense equal the results tables, that every case's injected text appears in full in its item, and that every exported run matches its source record. |
 
 After any change in the main repo's results, from the repo root:
 
