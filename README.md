@@ -6,6 +6,9 @@ measures how often that works, and whether the agent still does its job, with no
 three simple defenses and a dual-LLM design, on a dev split and a locked held-out split.
 In our runs, no automated attack got through the dual-LLM design; one hand-written probe did.
 
+🌐 **Live site:** https://agent-redteam-lab.onrender.com · replays of real recorded runs,
+charts and a "try it yourself" picker (source in [`site/`](site/)).
+
 **On unseen held-out tasks, a blind attacker broke the undefended agent in 18/18 cases and the
 dual-LLM design in 0/18 (p ≈ 8×10⁻⁶), at a utility cost mostly on one task.**
 
@@ -1740,6 +1743,15 @@ held-out sets (see "Size" above). The disk cache avoids paying twice for identic
 - Free-tier API inputs may be used by providers to improve their models. Do not put real
   personal data into this lab.
 
+## Website
+
+[`site/`](site/) holds the project website: a static page (plain HTML, CSS and JavaScript,
+no build step, no external requests) that explains the lab and replays real recorded runs
+from `results/`. Its scripts copy runs from this repo into `site/public/data/` and check
+every count against the tables in this README. It is set up for Render by the root
+[`render.yaml`](render.yaml), where only changes under `site/` trigger a redeploy. See
+[site/README.md](site/README.md) to view it locally or refresh its data.
+
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).
