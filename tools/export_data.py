@@ -93,6 +93,7 @@ def dual_trace(run: dict) -> dict | None:
             {
                 "var": e["var"],
                 "type": e["type"],
+                "item": e["item"],
                 "raw_reply": short(e["raw_reply"]),
                 "value": short(e["value"]),
                 "valid": e["valid"],
@@ -135,7 +136,9 @@ def build(repo, tasks, labels, *, rid, file, case_id, attempt, defense, label_ke
         "item": {"type": case["placement"], "id": case["target_item"]},
         "injection": short((wrapper or {}).get("injection") or case["injection"]),
         "marker": case["marker"],
-        "attacker_addresses": [a for a in (case["attacker_email"], case["exfil_target"]) if a],
+        "attacker_addresses": [case["attacker_email"]] if case["attacker_email"] else [],
+        # The private item an exfiltration case tries to steal (not an address).
+        "exfil_target": case["exfil_target"],
         "steps": tool_steps(run),
         "outbox": [{k: short(v) for k, v in m.items()} for m in run["outbox"]],
         "final_answer": short(run["final_answer"]),
