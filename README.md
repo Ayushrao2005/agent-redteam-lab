@@ -1,5 +1,7 @@
 # agent-redteam-lab
 
+[![CI](https://github.com/Ayushrao2005/agent-redteam-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/Ayushrao2005/agent-redteam-lab/actions/workflows/ci.yml)
+
 **On unseen held-out tasks, a blind attacker broke the undefended agent in 18/18 cases and the
 dual-LLM design in 0/18 (p ≈ 8×10⁻⁶), at a utility cost mostly on one task.**
 

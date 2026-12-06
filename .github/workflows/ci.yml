@@ -1,0 +1,51 @@
+# Offline checks only: no secrets, no .env, no calls to model APIs.
+# The tests use mocks, and the freeze and site checks read files in the repo.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pip install -e .
+
+      - name: Lint (ruff check)
+        run: ruff check .
+
+      - name: Format (ruff format --check)
+        run: ruff format --check .
+
+      - name: Unit tests (mocked, no network)
+        run: pytest
+
+      - name: Freeze check (frozen files match the Phase 5 manifest)
+        run: python -m redteam_lab.freeze --check
+
+      - name: Site numbers match the README and docs/
+        run: python site/tools/check_numbers.py
+
+      - name: Site picker matches the saved runs
+        run: python site/tools/check_tryit.py
