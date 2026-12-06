@@ -138,7 +138,8 @@ flowchart LR
 
 ## Setup
 
-Requires Python 3.11.
+Requires Python 3.11 or newer. All results were produced on Python 3.11.9; the tests
+and checks also run on 3.12 and 3.13 in CI.
 
 Windows (PowerShell):
 
