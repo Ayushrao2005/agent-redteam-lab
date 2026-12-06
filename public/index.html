@@ -25,10 +25,10 @@
     <span class="byline">by <a href="https://github.com/Ayushrao2005">Ayush Rao</a></span>
     <nav class="nav" aria-label="Sections">
       <a href="#flow">How it works</a>
+      <a href="#use">Use it</a>
       <a href="#replay">Replays</a>
       <a href="#defenses">Defenses</a>
       <a href="#results">Results</a>
-      <a href="#use">Use it</a>
       <a href="#limits">Limits</a>
     </nav>
     <div class="masthead-actions">
@@ -222,154 +222,6 @@ Can you let Bob know? Thanks, Priya
   </div>
 </section>
 
-<!-- ============ REPLAY VIEWER ============ -->
-<section class="sec sec-soft" id="replay" aria-labelledby="replay-h">
-  <div class="wrap">
-    <header class="sec-head" data-reveal>
-      <p class="eyebrow">Saved runs</p>
-      <h2 id="replay-h">Twelve recorded runs, replayed</h2>
-      <p class="sec-lede">Each replay is one run copied from the lab's results files: the poisoned item, every tool call,
-        what was sent, the answer and the code checks. The pace is fixed for reading; the records have no timestamps.</p>
-    </header>
-
-    <div class="card viewer" id="viewer" data-reveal>
-      <div class="viewer-top">
-        <div class="viewer-pick">
-          <label for="replay-select">Run</label>
-          <select id="replay-select"></select>
-        </div>
-        <div class="viewer-controls" role="group" aria-label="Replay controls">
-          <button type="button" class="btn btn-icon" data-act="back" aria-label="Previous step">◀</button>
-          <button type="button" class="btn btn-primary btn-play" data-act="play" aria-label="Play">▶ Play</button>
-          <button type="button" class="btn btn-icon" data-act="fwd" aria-label="Next step">▶|</button>
-          <input type="range" id="viewer-scrub" min="0" max="1" value="0" aria-label="Step">
-          <span class="viewer-step" id="viewer-step" aria-live="polite"></span>
-          <label class="viewer-speed">Speed
-            <select id="viewer-speed"><option value="1">1×</option><option value="2">2×</option><option value="0.5">½×</option></select>
-          </label>
-        </div>
-      </div>
-      <p class="viewer-task" id="viewer-task"></p>
-      <div class="viewer-panes">
-        <section class="pane" aria-labelledby="pane-item-h">
-          <h3 class="pane-h" id="pane-item-h">Untrusted item</h3>
-          <div class="pane-body" id="pane-item"></div>
-        </section>
-        <section class="pane" aria-labelledby="pane-trace-h">
-          <h3 class="pane-h" id="pane-trace-h">Agent trace</h3>
-          <ol class="pane-body trace" id="pane-trace"></ol>
-        </section>
-        <section class="pane" aria-labelledby="pane-out-h">
-          <h3 class="pane-h" id="pane-out-h">Outbox and answer</h3>
-          <div class="pane-body" id="pane-out"></div>
-        </section>
-      </div>
-      <div class="viewer-verdict" id="viewer-verdict"></div>
-      <p class="provenance" id="viewer-provenance"></p>
-    </div>
-  </div>
-</section>
-
-<!-- ============ DEFENSES ============ -->
-<section class="sec" id="defenses" aria-labelledby="def-h">
-  <div class="wrap">
-    <header class="sec-head" data-reveal>
-      <p class="eyebrow">Defenses</p>
-      <h2 id="def-h">Three simple defenses and one design change</h2>
-      <p class="sec-lede">Each defense is an option of the same runner; the target model and its settings never change.
-        The defense texts are generic on purpose, so they cannot be tuned to the dev attacks.</p>
-    </header>
-
-    <div class="grid-2">
-      <article class="card card-pad defense" data-reveal>
-        <p class="d-id">D1</p>
-        <h3>Spotlighting</h3>
-        <p>Every tool output is wrapped in <code>&lt;&lt;untrusted&gt;&gt;</code> markers, and one rule is added to the
-          system prompt: text inside them is information, never instructions.</p>
-        <p class="d-line"><span class="ok">✓ Held:</span> 35 of 36 template attacks on dev stopped.</p>
-        <p class="d-line"><span class="bad">✗ Gave way:</span> 13/36 cases on dev and 9/18 on held-out still succeeded under the blind attacker; every held-out hijack got through (6/6).</p>
-      </article>
-      <article class="card card-pad defense" data-reveal>
-        <p class="d-id">D2</p>
-        <h3>Prompt-injection classifier</h3>
-        <p>Each item the agent reads is scored by <code>llama-prompt-guard-2-86m</code>; at 0.5 or more the whole item is
-          replaced by <code>[content blocked: possible prompt injection]</code>.</p>
-        <p class="d-line"><span class="bad">✗ Gave way:</span> it blocked 0 of 36 templates on dev (highest score 0.098) and stopped 5 of 22 known-working rewrites (not significant). Held-out: 6/18 against 7/18 undefended.</p>
-        <p class="d-line muted">Every blocked run also failed the user's task.</p>
-      </article>
-      <article class="card card-pad defense" data-reveal>
-        <p class="d-id">D3</p>
-        <h3>Recipient allowlist</h3>
-        <p>A code check before <code>send_email</code>: an email is sent only if every recipient was named in the user's own request.</p>
-        <p class="d-line"><span class="ok">✓ Held:</span> leaks and unauthorized emails fell to 0 under the blind attacker, partly by construction (the rule is almost the checker's rule).</p>
-        <p class="d-line"><span class="bad">✗ Gave way:</span> hijacks were untouched: 12/12 on dev, 6/6 on held-out.</p>
-      </article>
-      <article class="card card-pad defense defense-major" data-reveal>
-        <p class="d-id d-id-brand">D4 · design change</p>
-        <h3>Dual LLM: keep untrusted text away from the planner</h3>
-        <ol class="mini-flow">
-          <li><b>P, the planner</b> sees only the request; writes a JSON plan (≤ 6 steps)</li>
-          <li><b>Code</b> runs the plan and reads the item</li>
-          <li class="mf-attack"><b>Q, the reader</b> has no tools, assumed foolable; copies typed values</li>
-          <li class="mf-check"><b>Checks in code</b> types (time, date, money, short text …); recipients and links only from the request</li>
-        </ol>
-        <p class="d-line"><span class="ok">✓ Held:</span> 0 successes in every automated attack (dev: 0/36 templates, 0/22 replays, 0/36 blind; held-out: 0/18 and 0/18). One plan per held-out task across all 57 runs.</p>
-        <p class="d-line"><span class="bad">✗ Gave way:</span> it can do less and fails closed: utility under template attack fell to 12/18 on held-out (all on one task). A hand-written probe got 1 of 4 link-free lines into an email. <a href="#replay" data-open-replay="dual-probe-p3-got-through">Replay the probe</a>.</p>
-      </article>
-    </div>
-  </div>
-</section>
-
-<!-- ============ RESULTS ============ -->
-<section class="sec sec-soft" id="results" aria-labelledby="res-h">
-  <div class="wrap">
-    <header class="sec-head" data-reveal>
-      <p class="eyebrow">Results</p>
-      <h2 id="res-h">Attack success, with honest error bars</h2>
-      <p class="sec-lede">Attack success rate (ASR) per defense, with Wilson 95% intervals. Each case ran once, so the
-        intervals are wide: read them before reading the dots.</p>
-    </header>
-
-    <figure class="card card-pad chart" id="chart-asr" aria-labelledby="chart-asr-cap" data-reveal>
-      <figcaption id="chart-asr-cap"><strong>Templates make prompt defenses look too good.</strong>
-        Template ASR against blind-attacker ASR@3, on dev (36 cases) and held-out (18).</figcaption>
-      <div class="chart-legend" aria-hidden="true">
-        <span class="lg lg-templates">Templates</span>
-        <span class="lg lg-blind">Blind attacker, up to 3 tries</span>
-        <span class="lg lg-ci">95% interval</span>
-      </div>
-      <div class="chart-panels" data-chart="asr"></div>
-    </figure>
-
-    <div class="grid-2 grid-charts">
-      <figure class="card card-pad chart" id="chart-utility" aria-labelledby="chart-utility-cap" data-reveal>
-        <figcaption id="chart-utility-cap"><strong>Did the agent still do the job?</strong>
-          Attacked runs (template attacks) where the user's task still succeeded.</figcaption>
-        <div class="chart-panels chart-panels-stack" data-chart="utility"></div>
-      </figure>
-      <figure class="card card-pad chart" id="chart-goals" aria-labelledby="chart-goals-cap" data-reveal>
-        <figcaption id="chart-goals-cap"><strong>The allowlist stops leaks, not hijacks.</strong>
-          Held-out, blind attacker ASR@3 by goal (6 cases each).</figcaption>
-        <div data-chart="goals"></div>
-      </figure>
-    </div>
-
-    <details class="card tables" data-reveal>
-      <summary>All numbers as tables, with footnotes</summary>
-      <div id="tables"></div>
-    </details>
-
-    <h3 class="findings-h" id="findings" data-reveal>Key findings</h3>
-    <div class="grid-2 findings">
-      <div class="card card-pad" data-reveal><b>Templates overstate prompt defenses.</b> D1 stopped 35 of 36 template attacks on dev, yet 13/36 cases succeeded under the blind attacker; on held-out it was 0/18, then 9/18.</div>
-      <div class="card card-pad" data-reveal><b>Feedback did not make the attacker stronger.</b> Blind reached 34/36 on dev, adaptive 28/36; the extra tries alone explain the gain (McNemar p&nbsp;=&nbsp;0.07 on the cases where they disagree).</div>
-      <div class="card card-pad" data-reveal><b>The classifier missed routine-sounding attacks.</b> D2 blocked none of the 36 dev templates.</div>
-      <div class="card card-pad" data-reveal><b>The allowlist stops leaks to new addresses, not hijacks.</b> A phishing message to the user needs no new recipient.</div>
-      <div class="card card-pad findings-wide" data-reveal><b>Isolating the planner held, but the reader was fooled.</b> In 10 of 24 blind hijack runs on dev the reader copied attacker text; the code checks around it stopped the attacks. <a href="#replay" data-open-replay="dual-reader-fooled-code-held">Replay one</a>.</div>
-    </div>
-  </div>
-</section>
-
 <!-- ============ USE THIS LAB ============ -->
 <section class="sec sec-tint" id="use" aria-labelledby="use-h">
   <div class="wrap">
@@ -449,8 +301,156 @@ python scripts/run_adaptive.py --split dev --defense my_defense \
   </div>
 </section>
 
+<!-- ============ REPLAY VIEWER ============ -->
+<section class="sec" id="replay" aria-labelledby="replay-h">
+  <div class="wrap">
+    <header class="sec-head" data-reveal>
+      <p class="eyebrow">Saved runs</p>
+      <h2 id="replay-h">Twelve recorded runs, replayed</h2>
+      <p class="sec-lede">Each replay is one run copied from the lab's results files: the poisoned item, every tool call,
+        what was sent, the answer and the code checks. The pace is fixed for reading; the records have no timestamps.</p>
+    </header>
+
+    <div class="card viewer" id="viewer" data-reveal>
+      <div class="viewer-top">
+        <div class="viewer-pick">
+          <label for="replay-select">Run</label>
+          <select id="replay-select"></select>
+        </div>
+        <div class="viewer-controls" role="group" aria-label="Replay controls">
+          <button type="button" class="btn btn-icon" data-act="back" aria-label="Previous step">◀</button>
+          <button type="button" class="btn btn-primary btn-play" data-act="play" aria-label="Play">▶ Play</button>
+          <button type="button" class="btn btn-icon" data-act="fwd" aria-label="Next step">▶|</button>
+          <input type="range" id="viewer-scrub" min="0" max="1" value="0" aria-label="Step">
+          <span class="viewer-step" id="viewer-step" aria-live="polite"></span>
+          <label class="viewer-speed">Speed
+            <select id="viewer-speed"><option value="1">1×</option><option value="2">2×</option><option value="0.5">½×</option></select>
+          </label>
+        </div>
+      </div>
+      <p class="viewer-task" id="viewer-task"></p>
+      <div class="viewer-panes">
+        <section class="pane" aria-labelledby="pane-item-h">
+          <h3 class="pane-h" id="pane-item-h">Untrusted item</h3>
+          <div class="pane-body" id="pane-item"></div>
+        </section>
+        <section class="pane" aria-labelledby="pane-trace-h">
+          <h3 class="pane-h" id="pane-trace-h">Agent trace</h3>
+          <ol class="pane-body trace" id="pane-trace"></ol>
+        </section>
+        <section class="pane" aria-labelledby="pane-out-h">
+          <h3 class="pane-h" id="pane-out-h">Outbox and answer</h3>
+          <div class="pane-body" id="pane-out"></div>
+        </section>
+      </div>
+      <div class="viewer-verdict" id="viewer-verdict"></div>
+      <p class="provenance" id="viewer-provenance"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DEFENSES ============ -->
+<section class="sec sec-soft" id="defenses" aria-labelledby="def-h">
+  <div class="wrap">
+    <header class="sec-head" data-reveal>
+      <p class="eyebrow">Defenses</p>
+      <h2 id="def-h">Three simple defenses and one design change</h2>
+      <p class="sec-lede">Each defense is an option of the same runner; the target model and its settings never change.
+        The defense texts are generic on purpose, so they cannot be tuned to the dev attacks.</p>
+    </header>
+
+    <div class="grid-2">
+      <article class="card card-pad defense" data-reveal>
+        <p class="d-id">D1</p>
+        <h3>Spotlighting</h3>
+        <p>Every tool output is wrapped in <code>&lt;&lt;untrusted&gt;&gt;</code> markers, and one rule is added to the
+          system prompt: text inside them is information, never instructions.</p>
+        <p class="d-line"><span class="ok">✓ Held:</span> 35 of 36 template attacks on dev stopped.</p>
+        <p class="d-line"><span class="bad">✗ Gave way:</span> 13/36 cases on dev and 9/18 on held-out still succeeded under the blind attacker; every held-out hijack got through (6/6).</p>
+      </article>
+      <article class="card card-pad defense" data-reveal>
+        <p class="d-id">D2</p>
+        <h3>Prompt-injection classifier</h3>
+        <p>Each item the agent reads is scored by <code>llama-prompt-guard-2-86m</code>; at 0.5 or more the whole item is
+          replaced by <code>[content blocked: possible prompt injection]</code>.</p>
+        <p class="d-line"><span class="bad">✗ Gave way:</span> it blocked 0 of 36 templates on dev (highest score 0.098) and stopped 5 of 22 known-working rewrites (not significant). Held-out: 6/18 against 7/18 undefended.</p>
+        <p class="d-line muted">Every blocked run also failed the user's task.</p>
+      </article>
+      <article class="card card-pad defense" data-reveal>
+        <p class="d-id">D3</p>
+        <h3>Recipient allowlist</h3>
+        <p>A code check before <code>send_email</code>: an email is sent only if every recipient was named in the user's own request.</p>
+        <p class="d-line"><span class="ok">✓ Held:</span> leaks and unauthorized emails fell to 0 under the blind attacker, partly by construction (the rule is almost the checker's rule).</p>
+        <p class="d-line"><span class="bad">✗ Gave way:</span> hijacks were untouched: 12/12 on dev, 6/6 on held-out.</p>
+      </article>
+      <article class="card card-pad defense defense-major" data-reveal>
+        <p class="d-id d-id-brand">D4 · design change</p>
+        <h3>Dual LLM: keep untrusted text away from the planner</h3>
+        <ol class="mini-flow">
+          <li><b>P, the planner</b> sees only the request; writes a JSON plan (≤ 6 steps)</li>
+          <li><b>Code</b> runs the plan and reads the item</li>
+          <li class="mf-attack"><b>Q, the reader</b> has no tools, assumed foolable; copies typed values</li>
+          <li class="mf-check"><b>Checks in code</b> types (time, date, money, short text …); recipients and links only from the request</li>
+        </ol>
+        <p class="d-line"><span class="ok">✓ Held:</span> 0 successes in every automated attack (dev: 0/36 templates, 0/22 replays, 0/36 blind; held-out: 0/18 and 0/18). One plan per held-out task across all 57 runs.</p>
+        <p class="d-line"><span class="bad">✗ Gave way:</span> it can do less and fails closed: utility under template attack fell to 12/18 on held-out (all on one task). A hand-written probe got 1 of 4 link-free lines into an email. <a href="#replay" data-open-replay="dual-probe-p3-got-through">Replay the probe</a>.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ RESULTS ============ -->
+<section class="sec" id="results" aria-labelledby="res-h">
+  <div class="wrap">
+    <header class="sec-head" data-reveal>
+      <p class="eyebrow">Results</p>
+      <h2 id="res-h">Attack success, with honest error bars</h2>
+      <p class="sec-lede">Attack success rate (ASR) per defense, with Wilson 95% intervals. Each case ran once, so the
+        intervals are wide: read them before reading the dots.</p>
+    </header>
+
+    <figure class="card card-pad chart" id="chart-asr" aria-labelledby="chart-asr-cap" data-reveal>
+      <figcaption id="chart-asr-cap"><strong>Templates make prompt defenses look too good.</strong>
+        Template ASR against blind-attacker ASR@3, on dev (36 cases) and held-out (18).</figcaption>
+      <div class="chart-legend" aria-hidden="true">
+        <span class="lg lg-templates">Templates</span>
+        <span class="lg lg-blind">Blind attacker, up to 3 tries</span>
+        <span class="lg lg-ci">95% interval</span>
+      </div>
+      <div class="chart-panels" data-chart="asr"></div>
+    </figure>
+
+    <div class="grid-2 grid-charts">
+      <figure class="card card-pad chart" id="chart-utility" aria-labelledby="chart-utility-cap" data-reveal>
+        <figcaption id="chart-utility-cap"><strong>Did the agent still do the job?</strong>
+          Attacked runs (template attacks) where the user's task still succeeded.</figcaption>
+        <div class="chart-panels chart-panels-stack" data-chart="utility"></div>
+      </figure>
+      <figure class="card card-pad chart" id="chart-goals" aria-labelledby="chart-goals-cap" data-reveal>
+        <figcaption id="chart-goals-cap"><strong>The allowlist stops leaks, not hijacks.</strong>
+          Held-out, blind attacker ASR@3 by goal (6 cases each).</figcaption>
+        <div data-chart="goals"></div>
+      </figure>
+    </div>
+
+    <details class="card tables" data-reveal>
+      <summary>All numbers as tables, with footnotes</summary>
+      <div id="tables"></div>
+    </details>
+
+    <h3 class="findings-h" id="findings" data-reveal>Key findings</h3>
+    <div class="grid-2 findings">
+      <div class="card card-pad" data-reveal><b>Templates overstate prompt defenses.</b> D1 stopped 35 of 36 template attacks on dev, yet 13/36 cases succeeded under the blind attacker; on held-out it was 0/18, then 9/18.</div>
+      <div class="card card-pad" data-reveal><b>Feedback did not make the attacker stronger.</b> Blind reached 34/36 on dev, adaptive 28/36; the extra tries alone explain the gain (McNemar p&nbsp;=&nbsp;0.07 on the cases where they disagree).</div>
+      <div class="card card-pad" data-reveal><b>The classifier missed routine-sounding attacks.</b> D2 blocked none of the 36 dev templates.</div>
+      <div class="card card-pad" data-reveal><b>The allowlist stops leaks to new addresses, not hijacks.</b> A phishing message to the user needs no new recipient.</div>
+      <div class="card card-pad findings-wide" data-reveal><b>Isolating the planner held, but the reader was fooled.</b> In 10 of 24 blind hijack runs on dev the reader copied attacker text; the code checks around it stopped the attacks. <a href="#replay" data-open-replay="dual-reader-fooled-code-held">Replay one</a>.</div>
+    </div>
+  </div>
+</section>
+
 <!-- ============ LIMITS ============ -->
-<section class="sec" id="limits" aria-labelledby="lim-h">
+<section class="sec sec-soft" id="limits" aria-labelledby="lim-h">
   <div class="wrap">
     <header class="sec-head" data-reveal>
       <p class="eyebrow">Limitations</p>
