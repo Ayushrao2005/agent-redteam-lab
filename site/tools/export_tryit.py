@@ -75,6 +75,7 @@ def poisoned_item(record: dict) -> str | None:
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")  # print ✗/✓ and … on any console (e.g. Windows)
     repo = Path(sys.argv[1] if len(sys.argv) > 1 else REPO)
     if not (repo / "results").is_dir():
         fail(f"{repo} does not look like the main repo")
@@ -143,8 +144,11 @@ def main() -> None:
         "cases": cases,
         "runs": runs,
     }
+    # newline="\n": LF on disk on every OS (the repo stores LF), so files are byte-identical
     OUT.write_text(
-        json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8"
+        json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
     print(
         f"wrote {OUT.relative_to(SITE)}: {len(cases)} cases x {len(DEFENSES)} defenses = "

@@ -40,6 +40,7 @@ def table_rows(lines: list[str], anchor: str) -> dict[str, str]:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")  # print ✗/✓ and … on any console (e.g. Windows)
     repo = Path(sys.argv[1] if len(sys.argv) > 1 else REPO)
     readme = (repo / "README.md").read_text(encoding="utf-8")
     lines = readme.splitlines()

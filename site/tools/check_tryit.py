@@ -32,6 +32,7 @@ CUT_RE = re.compile(r"\[… (\d+) characters cut …\]")
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")  # print ✗/✓ and … on any console (e.g. Windows)
     repo = Path(sys.argv[1] if len(sys.argv) > 1 else REPO)
     data = json.loads((SITE / "public/data/tryit.json").read_text(encoding="utf-8"))
     results = json.loads((SITE / "public/data/results.json").read_text(encoding="utf-8"))

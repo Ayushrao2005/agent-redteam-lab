@@ -148,6 +148,7 @@ def build(repo, tasks, labels, *, rid, file, case_id, attempt, defense, label_ke
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")  # print ✗/✓ and … on any console (e.g. Windows)
     repo = Path(sys.argv[1] if len(sys.argv) > 1 else REPO)
     if not (repo / "results").is_dir():
         fail(f"{repo} does not look like the main repo")
@@ -225,7 +226,10 @@ def main() -> None:
         "hero": hero_out,
         "replays": replays,
     }
-    OUT.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    # newline="\n": LF on disk on every OS (the repo stores LF), so files are byte-identical
+    OUT.write_text(
+        json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
+    )
     print(
         f"wrote {OUT.relative_to(SITE)}: hero + {len(replays)} replays, "
         f"{OUT.stat().st_size // 1024} KB"
