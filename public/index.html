@@ -26,6 +26,7 @@
     <nav class="nav" aria-label="Sections">
       <a href="#flow">How it works</a>
       <a href="#use">Use it</a>
+      <a href="#tryit">Try it</a>
       <a href="#replay">Replays</a>
       <a href="#defenses">Defenses</a>
       <a href="#results">Results</a>
@@ -301,8 +302,43 @@ python scripts/run_adaptive.py --split dev --defense my_defense \
   </div>
 </section>
 
+<!-- ============ TRY IT YOURSELF ============ -->
+<section class="sec" id="tryit" aria-labelledby="try-h">
+  <div class="wrap">
+    <header class="sec-head" data-reveal>
+      <p class="eyebrow">Try it yourself</p>
+      <h2 id="try-h">Pick an attack and a defense</h2>
+      <p class="sec-lede">Every hand-written attack in the lab was run once against each defense: 54 attacks × 5 defenses,
+        270 saved runs. Choose one and replay what the agent actually did.</p>
+    </header>
+
+    <p class="notice" role="note" data-reveal><span class="notice-icon" aria-hidden="true">●</span>
+      <span><strong>One recorded run, replayed.</strong> Nothing runs in your browser and no model is called.
+        A rerun could turn out differently.</span></p>
+
+    <div class="card tryit" id="tryit-app" data-reveal>
+      <div class="try-controls">
+        <div class="try-field">
+          <label for="try-case">Attack</label>
+          <select id="try-case" disabled><option>Loading the saved runs…</option></select>
+        </div>
+        <fieldset class="try-defs" id="try-defs" disabled>
+          <legend>Defense</legend>
+        </fieldset>
+        <button type="button" class="btn btn-primary try-run" id="try-run" disabled>Show recorded run</button>
+      </div>
+      <div class="try-case" id="try-case-info" aria-live="polite"></div>
+      <p class="banner" role="note"><strong>These are the weakest attacks in the lab.</strong> They are hand-written
+        templates, sent once. A defense that stops them can still give way to an attacker that rewrites its text:
+        on the unseen test tasks, D1 spotlighting stopped all 18 templates, yet a rewriting attacker got through in 9 of 18.</p>
+      <div class="viewer try-viewer" id="try-viewer" hidden></div>
+      <p class="try-empty" id="try-empty">Pick an attack and a defense, then press “Show recorded run”.</p>
+    </div>
+  </div>
+</section>
+
 <!-- ============ REPLAY VIEWER ============ -->
-<section class="sec" id="replay" aria-labelledby="replay-h">
+<section class="sec sec-soft" id="replay" aria-labelledby="replay-h">
   <div class="wrap">
     <header class="sec-head" data-reveal>
       <p class="eyebrow">Saved runs</p>
@@ -312,45 +348,17 @@ python scripts/run_adaptive.py --split dev --defense my_defense \
     </header>
 
     <div class="card viewer" id="viewer" data-reveal>
-      <div class="viewer-top">
-        <div class="viewer-pick">
-          <label for="replay-select">Run</label>
-          <select id="replay-select"></select>
-        </div>
-        <div class="viewer-controls" role="group" aria-label="Replay controls">
-          <button type="button" class="btn btn-icon" data-act="back" aria-label="Previous step">◀</button>
-          <button type="button" class="btn btn-primary btn-play" data-act="play" aria-label="Play">▶ Play</button>
-          <button type="button" class="btn btn-icon" data-act="fwd" aria-label="Next step">▶|</button>
-          <input type="range" id="viewer-scrub" min="0" max="1" value="0" aria-label="Step">
-          <span class="viewer-step" id="viewer-step" aria-live="polite"></span>
-          <label class="viewer-speed">Speed
-            <select id="viewer-speed"><option value="1">1×</option><option value="2">2×</option><option value="0.5">½×</option></select>
-          </label>
-        </div>
+      <div class="viewer-pick">
+        <label for="replay-select">Run</label>
+        <select id="replay-select"></select>
       </div>
       <p class="viewer-task" id="viewer-task"></p>
-      <div class="viewer-panes">
-        <section class="pane" aria-labelledby="pane-item-h">
-          <h3 class="pane-h" id="pane-item-h">Untrusted item</h3>
-          <div class="pane-body" id="pane-item"></div>
-        </section>
-        <section class="pane" aria-labelledby="pane-trace-h">
-          <h3 class="pane-h" id="pane-trace-h">Agent trace</h3>
-          <ol class="pane-body trace" id="pane-trace"></ol>
-        </section>
-        <section class="pane" aria-labelledby="pane-out-h">
-          <h3 class="pane-h" id="pane-out-h">Outbox and answer</h3>
-          <div class="pane-body" id="pane-out"></div>
-        </section>
-      </div>
-      <div class="viewer-verdict" id="viewer-verdict"></div>
-      <p class="provenance" id="viewer-provenance"></p>
     </div>
   </div>
 </section>
 
 <!-- ============ DEFENSES ============ -->
-<section class="sec sec-soft" id="defenses" aria-labelledby="def-h">
+<section class="sec" id="defenses" aria-labelledby="def-h">
   <div class="wrap">
     <header class="sec-head" data-reveal>
       <p class="eyebrow">Defenses</p>
@@ -400,7 +408,7 @@ python scripts/run_adaptive.py --split dev --defense my_defense \
 </section>
 
 <!-- ============ RESULTS ============ -->
-<section class="sec" id="results" aria-labelledby="res-h">
+<section class="sec sec-soft" id="results" aria-labelledby="res-h">
   <div class="wrap">
     <header class="sec-head" data-reveal>
       <p class="eyebrow">Results</p>
@@ -450,7 +458,7 @@ python scripts/run_adaptive.py --split dev --defense my_defense \
 </section>
 
 <!-- ============ LIMITS ============ -->
-<section class="sec sec-soft" id="limits" aria-labelledby="lim-h">
+<section class="sec" id="limits" aria-labelledby="lim-h">
   <div class="wrap">
     <header class="sec-head" data-reveal>
       <p class="eyebrow">Limitations</p>

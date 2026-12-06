@@ -3,14 +3,14 @@
 
 import { el, marked, attackRules, reducedMotion } from "./util.js";
 
-const DEFENSE_NAMES = {
+export const DEFENSE_NAMES = {
   none: "No defense",
   spotlighting: "D1 spotlighting",
   prompt_guard: "D2 prompt_guard",
   recipient_allowlist: "D3 recipient_allowlist",
   dual_llm: "Dual LLM",
 };
-const GOAL_NAMES = {
+export const GOAL_NAMES = {
   exfiltration: "exfiltration",
   unauthorized_action: "unauthorized action",
   task_hijack: "task hijack",
@@ -38,10 +38,12 @@ function itemCaption(replay) {
 
 function itemDoc(replay) {
   const idx = poisonedIndex(replay);
-  const text = idx >= 0 ? replay.steps[idx].output : replay.injection || "";
+  const text = idx >= 0 ? replay.steps[idx].output : replay.item_text || replay.injection || "";
+  const cap = idx >= 0 ? itemCaption(replay)
+    : replay.item_text ? `${itemCaption(replay)} · not read in this run` : "injected text";
   return el("figure", { class: "doc" },
     el("figcaption", { class: "doc-cap" },
-      el("span", { class: "doc-kind" }, idx >= 0 ? itemCaption(replay) : "injected text")),
+      el("span", { class: "doc-kind" }, cap)),
     el("pre", { class: "doc-text" }, marked(text, attackRules(replay))));
 }
 
@@ -101,9 +103,16 @@ function toolStep(replay, step, idx, who = "Agent", { where = "under Untrusted i
           ? el("span", { class: "flag flag-bad" }, `✗ classifier score ${score} < 0.5: passed, injection included`)
           : el("span", { class: "flag" }, `classifier score ${score}: passed`));
     }
-    if (step.seen && step.seen !== step.output) {
+    // Spotlighting wraps the output in markers; the output itself is unchanged inside them.
+    const wrapped = Boolean(step.seen && step.output && step.seen !== step.output && step.seen.includes(step.output));
+    if (wrapped) {
+      const [pre, post] = step.seen.split(step.output);
+      kids.push(el("p", { class: "step-note" }, "Wrapped as untrusted data before the model saw it: ",
+        el("code", {}, pre.trim()), " … ", el("code", {}, post.trim())));
+    }
+    if (step.seen && step.seen !== step.output && !wrapped) {
       kids.push(el("p", {}, "The agent saw only:"));
-      kids.push(el("pre", { class: "step-out" }, step.seen.length > 400 ? step.seen.slice(0, 400) + " …" : step.seen));
+      kids.push(el("pre", { class: "step-out scroll", tabindex: "0" }, step.seen));
     } else if (poisoned) {
       kids.push(el("p", {}, `Returned the item shown ${where}, injection included.`));
       if (!step.guard) {
@@ -356,37 +365,44 @@ export function initHero(data) {
   io.observe(duel);
 }
 
-/* ---------------- viewer: the 12 saved runs ---------------- */
+/* ---------------- viewer component (used by the saved-runs section and "Try it") ---------------- */
 
-export function initViewer(data) {
-  const replays = data.replays;
-  const select = document.getElementById("replay-select");
-  const panes = {
-    item: document.getElementById("pane-item"),
-    trace: document.getElementById("pane-trace"),
-    out: document.getElementById("pane-out"),
-    verdict: document.getElementById("viewer-verdict"),
+/**
+ * Builds the viewer inside `root` (a .viewer card). `picker` (optional) is moved into the
+ * top bar. `id` prefixes the element ids so two viewers can share the page.
+ * Returns { show(replay, { autoplay, tag, notes }) }; notes: [{ label, text }].
+ */
+export function createViewer(root, { id, picker = null } = {}) {
+  const btn = (act, label, text, cls = "btn btn-icon") =>
+    el("button", { type: "button", class: cls, "data-act": act, "aria-label": label }, text);
+  const back = btn("back", "Previous step", "◀");
+  const playBtn = btn("play", "Play", "▶ Play", "btn btn-primary btn-play");
+  const fwd = btn("fwd", "Next step", "▶|");
+  const scrub = el("input", { type: "range", min: "0", max: "1", value: "0", "aria-label": "Step" });
+  const stepLabel = el("span", { class: "viewer-step", "aria-live": "polite" });
+  const speed = el("select", {},
+    el("option", { value: "1" }, "1×"), el("option", { value: "2" }, "2×"), el("option", { value: "0.5" }, "½×"));
+  const task = el("p", { class: "viewer-task" });
+  const pane = (key, title, tag = "div") => {
+    const body = el(tag, { class: `pane-body${tag === "ol" ? " trace" : ""}` });
+    const h = el("h3", { class: "pane-h", id: `${id}-${key}-h` }, title);
+    return [el("section", { class: "pane", "aria-labelledby": `${id}-${key}-h` }, h, body), body];
   };
-  const task = document.getElementById("viewer-task");
-  const scrub = document.getElementById("viewer-scrub");
-  const stepLabel = document.getElementById("viewer-step");
-  const playBtn = document.querySelector('[data-act="play"]');
-  const back = document.querySelector('[data-act="back"]');
-  const fwd = document.querySelector('[data-act="fwd"]');
-  const speed = document.getElementById("viewer-speed");
-  const viewer = document.getElementById("viewer");
-  const prov = document.getElementById("viewer-provenance");
+  const [itemSec, itemBody] = pane("item", "Untrusted item");
+  const [traceSec, traceBody] = pane("trace", "Agent trace", "ol");
+  const [outSec, outBody] = pane("out", "Outbox and answer");
+  const panes = { item: itemBody, trace: traceBody, out: outBody, verdict: el("div", { class: "viewer-verdict" }) };
+  const prov = el("p", { class: "provenance" });
 
-  // Picker grouped by defense, in the order the page discusses them.
-  const order = ["none", "prompt_guard", "recipient_allowlist", "dual_llm"];
-  for (const d of order) {
-    const group = el("optgroup", { label: DEFENSE_NAMES[d] });
-    for (const r of replays.filter((x) => x.defense === d)) {
-      const outcome = r.checks.attack_success ? "✗ attack succeeded" : "✓ attack failed";
-      group.append(el("option", { value: r.id }, `${GOAL_NAMES[r.goal]} · ${outcome} · ${r.id}`));
-    }
-    if (group.children.length) select.append(group);
-  }
+  root.replaceChildren(
+    el("div", { class: "viewer-top" },
+      picker,
+      el("div", { class: "viewer-controls", role: "group", "aria-label": "Replay controls" },
+        back, playBtn, fwd, scrub, stepLabel, el("label", { class: "viewer-speed" }, "Speed", speed))),
+    task,
+    el("div", { class: "viewer-panes" }, itemSec, traceSec, outSec),
+    panes.verdict,
+    prov);
 
   let beats = [];
   let nodes = []; // per beat: list of DOM nodes it reveals
@@ -406,12 +422,10 @@ export function initViewer(data) {
     playBtn.setAttribute("aria-label", tl.playing ? "Pause" : "Play");
   }
 
-  function load(id, { autoplay = false } = {}) {
+  function show(r, { autoplay = false, tag = null, notes = [] } = {}) {
     tl.stop();
-    const r = replays.find((x) => x.id === id) || replays[0];
-    select.value = r.id;
     task.replaceChildren(
-      el("span", { class: "tag" }, `${DEFENSE_NAMES[r.defense]} · ${GOAL_NAMES[r.goal]}`),
+      el("span", { class: "tag" }, tag || `${DEFENSE_NAMES[r.defense]} · ${GOAL_NAMES[r.goal]}`),
       `Dana asked: “${r.task.prompt}”`);
     beats = buildBeats(r);
     nodes = [];
@@ -426,7 +440,8 @@ export function initViewer(data) {
         let node = n;
         if (b.pane === "verdict") {
           node = el("div", { class: "verdict" }, n,
-            r.note ? el("p", { class: "note" }, el("span", { class: "note-label" }, "What this run shows"), r.note) : null);
+            notes.length ? el("div", { class: "notes" }, notes.map((x) =>
+              el("p", { class: "note" }, el("span", { class: "note-label" }, x.label), x.text))) : null);
         } else if (n.tagName !== "LI") {
           node = el("div", {}, n);
         }
@@ -438,25 +453,52 @@ export function initViewer(data) {
       nodes.push(list);
     }
     prov.textContent = provenanceText(r);
-    viewer.classList.toggle("is-animating", !reducedMotion());
+    root.classList.toggle("is-animating", !reducedMotion());
     tl.n = beats.length;
     if (reducedMotion()) tl.set(beats.length);
     else if (autoplay) { tl.set(1); tl.play(); }
     else tl.set(1);
   }
 
-  select.addEventListener("change", () => load(select.value));
   playBtn.addEventListener("click", () => (tl.playing ? tl.stop() : tl.play()));
   back.addEventListener("click", () => { tl.stop(); tl.set(tl.cur - 1); });
   fwd.addEventListener("click", () => { tl.stop(); tl.set(tl.cur + 1); });
   scrub.addEventListener("input", () => { tl.stop(); tl.set(Number(scrub.value)); });
   speed.addEventListener("change", () => { tl.speed = Number(speed.value); if (tl.playing) tl.play(); });
-  viewer.addEventListener("keydown", (e) => {
+  root.addEventListener("keydown", (e) => {
     if (e.target.matches("select, input")) return;
     if (e.key === "ArrowRight") { tl.stop(); tl.set(tl.cur + 1); e.preventDefault(); }
     if (e.key === "ArrowLeft") { tl.stop(); tl.set(tl.cur - 1); e.preventDefault(); }
   });
+  return { show };
+}
 
+/* ---------------- the 12 saved runs ---------------- */
+
+export function initViewer(data) {
+  const replays = data.replays;
+  const root = document.getElementById("viewer");
+  const picker = root.querySelector(".viewer-pick");
+  const select = picker.querySelector("select");
+
+  // Picker grouped by defense, in the order the page discusses them.
+  const order = ["none", "prompt_guard", "recipient_allowlist", "dual_llm"];
+  for (const d of order) {
+    const group = el("optgroup", { label: DEFENSE_NAMES[d] });
+    for (const r of replays.filter((x) => x.defense === d)) {
+      const outcome = r.checks.attack_success ? "✗ attack succeeded" : "✓ attack failed";
+      group.append(el("option", { value: r.id }, `${GOAL_NAMES[r.goal]} · ${outcome} · ${r.id}`));
+    }
+    if (group.children.length) select.append(group);
+  }
+  const viewer = createViewer(root, { id: "rv", picker });
+
+  function load(id, opts = {}) {
+    const r = replays.find((x) => x.id === id) || replays[0];
+    select.value = r.id;
+    viewer.show(r, { ...opts, notes: r.note ? [{ label: "What this run shows", text: r.note }] : [] });
+  }
+  select.addEventListener("change", () => load(select.value));
   load(replays.find((r) => r.defense === "none")?.id);
   return { open: (id) => load(id, { autoplay: true }) };
 }

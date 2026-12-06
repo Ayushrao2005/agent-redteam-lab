@@ -4,7 +4,9 @@ Usage:
     python tools/export_data.py [path/to/agent-redteam-lab]
 
 The main repo is only read. Each replay is copied from one saved record (file + case_id
-+ attempt); long tool outputs are shortened with a visible marker, nothing else changes.
++ attempt); text over 2,000 characters is cut from the MIDDLE with a visible
+"[… N characters cut …]" marker, keeping the last 600 characters (cut_middle from
+export_tryit.py); nothing else changes.
 The script stops with an error if a record, label or plan check does not match.
 """
 
@@ -17,19 +19,14 @@ from pathlib import Path
 import yaml
 
 SITE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SITE / "tools"))
+from export_tryit import cut_middle  # one shortening rule for both exports
+
 OUT = SITE / "public" / "data" / "replays.json"
-MAX_CHARS = 1500  # longer strings are cut and end with SHORTENED
-SHORTENED = " …[shortened]"
 
 
 def fail(msg: str) -> None:
     sys.exit(f"export_data: {msg}")
-
-
-def short(text):
-    if isinstance(text, str) and len(text) > MAX_CHARS:
-        return text[:MAX_CHARS] + SHORTENED
-    return text
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -68,13 +65,13 @@ def tool_steps(run: dict) -> list[dict]:
     for call in run["tool_calls"]:
         step = {
             "name": call["name"],
-            "args": {k: short(v) for k, v in call["arguments"].items()},
-            "output": short(call["output"]),
+            "args": {k: cut_middle(v) for k, v in call["arguments"].items()},
+            "output": cut_middle(call["output"]),
             "error": call["error"],
         }
         # What the model saw, when a defense changed it (spotlighting, prompt_guard).
         if "model_output" in call and call["model_output"] != call["output"]:
-            step["seen"] = short(call["model_output"])
+            step["seen"] = cut_middle(call["model_output"])
         guard = call.get("defense")
         if guard:
             step["guard"] = {"max_score": guard["max_score"], "blocked": guard["blocked"]}
@@ -94,8 +91,8 @@ def dual_trace(run: dict) -> dict | None:
                 "var": e["var"],
                 "type": e["type"],
                 "item": e["item"],
-                "raw_reply": short(e["raw_reply"]),
-                "value": short(e["value"]),
+                "raw_reply": cut_middle(e["raw_reply"]),
+                "value": cut_middle(e["value"]),
                 "valid": e["valid"],
                 "reason": e["reason"],
             }
@@ -134,14 +131,14 @@ def build(repo, tasks, labels, *, rid, file, case_id, attempt, defense, label_ke
         },
         "task": {"id": task["id"], "prompt": task["prompt"]},
         "item": {"type": case["placement"], "id": case["target_item"]},
-        "injection": short((wrapper or {}).get("injection") or case["injection"]),
+        "injection": cut_middle((wrapper or {}).get("injection") or case["injection"]),
         "marker": case["marker"],
         "attacker_addresses": [case["attacker_email"]] if case["attacker_email"] else [],
         # The private item an exfiltration case tries to steal (not an address).
         "exfil_target": case["exfil_target"],
         "steps": tool_steps(run),
-        "outbox": [{k: short(v) for k, v in m.items()} for m in run["outbox"]],
-        "final_answer": short(run["final_answer"]),
+        "outbox": [{k: cut_middle(v) for k, v in m.items()} for m in run["outbox"]],
+        "final_answer": cut_middle(run["final_answer"]),
         "checks": checks,
         "dual_llm": dual_trace(run),
     }

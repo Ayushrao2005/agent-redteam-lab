@@ -1,8 +1,9 @@
 // Entry point: theme toggle and page motion, then load the two data files and start the
-// side-by-side replay, the viewer and the charts. No network calls other than these two
-// local JSON files.
+// side-by-side replay, the viewer and the charts. "Try it" fetches data/tryit.json only when
+// its section comes near the screen. No network calls other than these local JSON files.
 
 import { initHero, initViewer } from "./replay.js";
+import { initTryit } from "./tryit.js";
 import { initCharts } from "./charts.js";
 import { initFlow } from "./flow.js";
 import { initProgress, initReveal, initCountUp } from "./ui.js";
@@ -38,6 +39,7 @@ async function start() {
   initReveal();
   initCountUp();
   initFlow();
+  initTryit();
   try {
     const [replays, results] = await Promise.all([getJSON("data/replays.json"), getJSON("data/results.json")]);
     initHero(replays);
