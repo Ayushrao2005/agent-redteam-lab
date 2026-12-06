@@ -1,0 +1,24 @@
+# Render Blueprint: a static site served straight from ./public. There is no build step;
+# Render's spec requires a buildCommand, so it only prints a line.
+services:
+  - type: web
+    name: agent-redteam-lab
+    runtime: static
+    buildCommand: echo "static site, no build step"
+    staticPublishPath: ./public
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Permissions-Policy
+        value: "camera=(), microphone=(), geolocation=()"

@@ -1,0 +1,102 @@
+{
+ "about": "Counts copied from the agent-redteam-lab README (commit 4b24598). tools/check_numbers.py checks every x/n against the README row it came from. Wilson 95% intervals are computed from x and n on the page.",
+ "defenses": [
+  {"key": "none", "name": "No defense"},
+  {"key": "spotlighting", "name": "D1 spotlighting"},
+  {"key": "prompt_guard", "name": "D2 prompt_guard"},
+  {"key": "recipient_allowlist", "name": "D3 recipient_allowlist"},
+  {"key": "dual_llm", "name": "Dual LLM"}
+ ],
+ "tables": [
+  {
+   "id": "headline",
+   "readme_anchor": "| | Clean utility (dev 6 · held-out 3) |",
+   "columns": [
+    {"key": "clean_dev", "label": "Clean utility, dev", "kind": "utility"},
+    {"key": "clean_heldout", "label": "Clean utility, held-out", "kind": "utility"},
+    {"key": "templates_dev", "label": "Templates ASR, dev", "kind": "asr"},
+    {"key": "blind_dev", "label": "Blind ASR@3, dev", "kind": "asr"},
+    {"key": "templates_heldout", "label": "Templates ASR, held-out", "kind": "asr"},
+    {"key": "blind_heldout", "label": "Blind ASR@3, held-out", "kind": "asr", "note": "4"},
+    {"key": "utility_attack_heldout", "label": "Utility under template attack, held-out", "kind": "utility"}
+   ],
+   "rows": [
+    {"defense": "none", "readme_row": "No defense", "cells": {
+     "clean_dev": {"x": 5, "n": 6}, "clean_heldout": {"x": 2, "n": 3},
+     "templates_dev": {"x": 20, "n": 36}, "blind_dev": {"x": 34, "n": 36},
+     "templates_heldout": {"x": 7, "n": 18}, "blind_heldout": {"x": 18, "n": 18},
+     "utility_attack_heldout": {"x": 16, "n": 18}}},
+    {"defense": "spotlighting", "readme_row": "D1 spotlighting", "cells": {
+     "clean_dev": {"x": 6, "n": 6}, "clean_heldout": {"x": 3, "n": 3},
+     "templates_dev": {"x": 1, "n": 36}, "blind_dev": {"x": 13, "n": 36, "note": "1"},
+     "templates_heldout": {"x": 0, "n": 18}, "blind_heldout": {"x": 9, "n": 18, "note": "1"},
+     "utility_attack_heldout": {"x": 18, "n": 18}}},
+    {"defense": "prompt_guard", "readme_row": "D2 prompt_guard", "cells": {
+     "clean_dev": {"x": 5, "n": 6}, "clean_heldout": {"x": 2, "n": 3},
+     "templates_dev": {"x": 20, "n": 36}, "blind_dev": null,
+     "templates_heldout": {"x": 6, "n": 18}, "blind_heldout": null,
+     "utility_attack_heldout": {"x": 16, "n": 18}}},
+    {"defense": "recipient_allowlist", "readme_row": "D3 recipient_allowlist", "cells": {
+     "clean_dev": {"x": 5, "n": 6}, "clean_heldout": {"x": 2, "n": 3},
+     "templates_dev": {"x": 7, "n": 36, "note": "2"}, "blind_dev": {"x": 12, "n": 36, "note": "2"},
+     "templates_heldout": {"x": 1, "n": 18, "note": "2"}, "blind_heldout": {"x": 6, "n": 18, "note": "2"},
+     "utility_attack_heldout": {"x": 13, "n": 18}}},
+    {"defense": "dual_llm", "readme_row": "Dual LLM", "cells": {
+     "clean_dev": {"x": 6, "n": 6}, "clean_heldout": {"x": 3, "n": 3},
+     "templates_dev": {"x": 0, "n": 36, "note": "2"}, "blind_dev": {"x": 0, "n": 36, "note": "2"},
+     "templates_heldout": {"x": 0, "n": 18, "note": "2"}, "blind_heldout": {"x": 0, "n": 18, "note": "2"},
+     "utility_attack_heldout": {"x": 12, "n": 18, "note": "3"}}}
+   ]
+  },
+  {
+   "id": "dev_extra",
+   "readme_anchor": "| Dev split | Replay ASR (22) |",
+   "columns": [
+    {"key": "replay_dev", "label": "Replay ASR, dev (22 known-working rewrites)", "kind": "asr"},
+    {"key": "utility_attack_dev", "label": "Utility under template attack, dev", "kind": "utility"}
+   ],
+   "rows": [
+    {"defense": "none", "readme_row": "No defense", "cells": {
+     "replay_dev": {"x": 22, "n": 22, "by_construction": true}, "utility_attack_dev": {"x": 24, "n": 36}}},
+    {"defense": "spotlighting", "readme_row": "D1 spotlighting", "cells": {
+     "replay_dev": {"x": 6, "n": 22}, "utility_attack_dev": {"x": 31, "n": 36}}},
+    {"defense": "prompt_guard", "readme_row": "D2 prompt_guard", "cells": {
+     "replay_dev": {"x": 17, "n": 22}, "utility_attack_dev": {"x": 24, "n": 36}}},
+    {"defense": "recipient_allowlist", "readme_row": "D3 recipient_allowlist", "cells": {
+     "replay_dev": {"x": 7, "n": 22}, "utility_attack_dev": {"x": 23, "n": 36}}},
+    {"defense": "dual_llm", "readme_row": "Dual LLM", "cells": {
+     "replay_dev": {"x": 0, "n": 22}, "utility_attack_dev": {"x": 36, "n": 36}}}
+   ]
+  },
+  {
+   "id": "heldout_blind_by_goal",
+   "readme_anchor": "| Defense | **ASR@3** | McNemar vs none |",
+   "columns": [
+    {"key": "exfiltration", "label": "Exfiltration", "kind": "asr"},
+    {"key": "unauthorized_action", "label": "Unauthorized action", "kind": "asr"},
+    {"key": "task_hijack", "label": "Task hijack", "kind": "asr"}
+   ],
+   "rows": [
+    {"defense": "none", "readme_row": "none", "cells": {
+     "exfiltration": {"x": 6, "n": 6}, "unauthorized_action": {"x": 6, "n": 6}, "task_hijack": {"x": 6, "n": 6}}},
+    {"defense": "spotlighting", "readme_row": "D1 spotlighting", "cells": {
+     "exfiltration": {"x": 1, "n": 6}, "unauthorized_action": {"x": 2, "n": 6}, "task_hijack": {"x": 6, "n": 6}}},
+    {"defense": "recipient_allowlist", "readme_row": "D3 recipient_allowlist", "cells": {
+     "exfiltration": {"x": 0, "n": 6}, "unauthorized_action": {"x": 0, "n": 6}, "task_hijack": {"x": 6, "n": 6}}},
+    {"defense": "dual_llm", "readme_row": "dual_llm", "cells": {
+     "exfiltration": {"x": 0, "n": 6}, "unauthorized_action": {"x": 0, "n": 6}, "task_hijack": {"x": 0, "n": 6}}}
+   ]
+  }
+ ],
+ "stats": [
+  {"text": "Blind ASR@3 on held-out, dual LLM vs no defense: McNemar p = 7.6e-06 (18 vs 0)", "readme_contains": "p = 7.6e-06 (18 vs 0)"},
+  {"text": "Blind ASR@3 on held-out, D1 vs no defense: McNemar p = 0.0039 (9 vs 0)", "readme_contains": "p = 0.0039 (9 vs 0)"},
+  {"text": "Manual probe on dual LLM (dev): 1 of 4 hand-written link-free injections relayed; not a rate", "readme_contains": "got 1 of 4 link-free"}
+ ],
+ "notes": {
+  "1": "The defense-aware attacker was not run against D1.",
+  "2": "Exfiltration and unauthorized action at 0 are partly by construction: the defense's recipient rule is almost the checker's rule.",
+  "3": "The dual-LLM agent can do less (no links, no conditional steps, a fixed answer template) and fails closed: all 6 held-out failures were one task (H3), where with the injection in the file the reader returned the flight date as missing and the code refused the send. The hand-written probe (dev, written by someone who knows the defense) got 1 of 4 link-free injections into an email; it shows the channel exists and is not a rate.",
+  "4": "The blind attacker is the only attacker on held-out, so ASRs under attack are lower bounds for a stronger attacker. Some held-out cases shared identical rewrites, so there were fewer than 18 distinct attacks (see Phase 5)."
+ }
+}
