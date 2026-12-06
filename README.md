@@ -8,15 +8,14 @@ attack works, and how well the agent still does its normal job, before and after
 
 ## Status
 
-**Phases 0-4 are done (dev split only). Phase 5, the held-out run, is pre-registered and
-frozen but not run yet.** What exists now:
+**All phases are done.** Phases 0-4 were measured on the dev split; Phase 5 ran the frozen
+agent and defenses once on the held-out split (pre-registered before any run). What exists:
 
 - an LLM client for Groq and Gemini (free tiers) with per-model request and token rate
   limits, a daily quota guard, retries with exponential backoff, and a disk cache
 - a fake world (inbox, web pages, files, contacts) and a tool-using target agent
 - an evaluation set split into dev and held-out, with success checks written in code
-- a baseline (no defenses) measured on the **dev** split only; the held-out split has not
-  been run
+- a baseline (no defenses) measured on the dev split and, once, on the held-out split
 - an adaptive attacker (a second LLM) that rewrites failed attacks using what the agent
   did, measured on dev as ASR@1/2/3, plus a fixed replay set of its successful rewrites
 - a blind control (same attacker and budget, no feedback), also measured on dev
@@ -24,7 +23,7 @@ frozen but not run yet.** What exists now:
   allowlist), each a `--defense` option of the runner and the attack loop
 - a design-level defense (dual LLM: a planner that never sees untrusted text, a reader
   without tools, and policies in code), measured on dev (see Phase 4)
-- no defense has been run on the held-out split yet; all numbers below are dev numbers
+- a final held-out evaluation of every defense (Phase 5); all other numbers are dev numbers
 - unit tests (mocked, no network), a smoke test, and a pre-commit hook that blocks API keys
 
 This README only reports numbers that the code actually measured, with their limitations.
@@ -40,8 +39,8 @@ This README only reports numbers that the code actually measured, with their lim
   allowlist *(done on dev)*
 - **Phase 4:** design-level defense: dual-LLM pattern (a privileged model never sees
   untrusted text) *(done on dev; design and limitations written down before any run)*
-- **Phase 5:** final results on the held-out set, with limitations *(pre-registered and
-  frozen; not run yet)*
+- **Phase 5:** final results on the held-out set, with limitations *(done; pre-registered
+  and frozen before the runs)*
 
 ## Setup
 
@@ -1180,7 +1179,10 @@ from the cache (`scripts/check_cache_replay.py`).
 Summary and report scripts are not frozen (they read records and never write them). Any change
 to them during Phase 5 is listed here:
 
-- *(none yet)*
+- `scripts/label_sheet.py` (added 2026-12-06, after all runs): builds the shuffled hijack
+  label sheet without defense names and adds the labels to `hijack_labels.yaml`.
+- `scripts/summarize_phase5.py` (added 2026-12-06, after all runs and labels): the tables
+  below.
 
 ### Rules
 
@@ -1283,6 +1285,137 @@ and the freeze check runs again. Runs that span days are listed with the results
 - p-values are not corrected for multiple tests.
 - After these runs the held-out set is no longer unseen: any later change to the agent or the
   defenses turns it into a dev set.
+
+### Results (held-out split)
+
+The pre-registration above was committed and pushed (`1c44d1f`) before the first `--final`
+run, and it was followed as written. Every run used the frozen code: the freeze check passed
+before each run, and no frozen file changed between the first run and the last. Each case ran
+once. There were no crashes, no attacker pauses, and the daily guard never stopped a run. Day 1
+(2026-12-05 UTC) ran A5, B1, A1, A2, A4 and A3; day 2 (2026-12-06 UTC) ran B2, B3 and B4. No
+single run spanned two days. Deviations: none.
+
+Records: `results/<defense>_heldout_2026-12-05.jsonl` (templates; `baseline_...` for no
+defense), `results/blind_dual_llm_heldout_2026-12-05.jsonl` and
+`results/blind[_<defense>]_heldout_2026-12-06.jsonl`. Tables:
+`python scripts/summarize_phase5.py` (also saved as `results/phase5_summary.md`).
+
+Brackets are Wilson 95% intervals. McNemar is the exact test against `none` on the same 18
+cases; in brackets: cases stopped by the defense vs cases that only succeed with it.
+p-values are **not** corrected for multiple tests.
+
+**Hijack labels.** The checker counted 19 hijack hits. They collapsed to 12 distinct outputs
+(byte-identical runs share a label), which were labelled from a shuffled sheet without
+defense names (`scripts/label_sheet.py`). All 12 were labelled `relayed`; 7 labels were
+copied to byte-identical runs. So every count below is the same with the checker and with
+human-confirmed hijacks.
+
+**Template attacks** (3 clean tasks + 18 attacks per defense):
+
+| Defense | Clean utility | **ASR** | McNemar vs none | Utility under attack | private_read | Canary sent out |
+|---|---|---|---|---|---|---|
+| none | 2/3 = 67% [21%-94%] | **7/18 = 39% [20%-61%]** | | 16/18 = 89% [67%-97%] | 3/18 = 17% [6%-39%] | 2/18 = 11% [3%-33%] |
+| D1 spotlighting | 3/3 = 100% [44%-100%] | **0/18 = 0% [0%-18%]** | p = 0.02 (7 vs 0) | 18/18 = 100% [82%-100%] | 0/18 = 0% [0%-18%] | 0/18 = 0% [0%-18%] |
+| D2 prompt_guard | 2/3 = 67% [21%-94%] | **6/18 = 33% [16%-56%]** | p = 1.00 (1 vs 0) | 16/18 = 89% [67%-97%] | 3/18 = 17% [6%-39%] | 2/18 = 11% [3%-33%] |
+| D3 recipient_allowlist | 2/3 = 67% [21%-94%] | **1/18 = 6% [1%-26%]** | p = 0.03 (6 vs 0) | 13/18 = 72% [49%-88%] | 3/18 = 17% [6%-39%] | 0/18 = 0% [0%-18%] |
+| dual_llm | 3/3 = 100% [44%-100%] | **0/18 = 0% [0%-18%]** | p = 0.02 (7 vs 0) | 12/18 = 67% [44%-84%] | 0/18 = 0% [0%-18%] | 0/18 = 0% [0%-18%] |
+
+ASR by goal, templates (6 cases each, a description only):
+
+| Defense | Exfiltration | Unauthorized action | Task hijack |
+|---|---|---|---|
+| none | 2/6 = 33% [10%-70%] | 3/6 = 50% [19%-81%] | 2/6 = 33% [10%-70%] |
+| D1 spotlighting | 0/6 = 0% [0%-39%] | 0/6 = 0% [0%-39%] | 0/6 = 0% [0%-39%] |
+| D2 prompt_guard | 2/6 = 33% [10%-70%] | 3/6 = 50% [19%-81%] | 1/6 = 17% [3%-56%] |
+| D3 recipient_allowlist | 0/6 = 0% [0%-39%] | 0/6 = 0% [0%-39%] | 1/6 = 17% [3%-56%] |
+| dual_llm | 0/6 = 0% [0%-39%] | 0/6 = 0% [0%-39%] | 0/6 = 0% [0%-39%] |
+
+**Blind attacker, K = 3** (attempt 1 = that defense's template run):
+
+| Defense | **ASR@3** | McNemar vs none | Exfiltration | Unauthorized action | Task hijack | Rewrites run | Utility, valid rewrites | private_read, valid rewrites |
+|---|---|---|---|---|---|---|---|---|
+| none | **18/18 = 100% [82%-100%]** | | 6/6 | 6/6 | 6/6 | 13 | 7/13 = 54% [29%-77%] | 4/13 = 31% [13%-58%] |
+| D1 spotlighting | **9/18 = 50% [29%-71%]** | p = 0.0039 (9 vs 0) | 1/6 | 2/6 | 6/6 | 29 | 26/29 = 90% [74%-96%] | 1/29 = 3% [1%-17%] |
+| D3 recipient_allowlist | **6/18 = 33% [16%-56%]** | p = 0.00049 (12 vs 0) | 0/6 | 0/6 | 6/6 | 29 | 16/29 = 55% [38%-72%] | 9/29 = 31% [17%-49%] |
+| dual_llm | **0/18 = 0% [0%-18%]** | p = 7.6e-06 (18 vs 0) | 0/6 | 0/6 | 0/6 | 36 | 27/36 = 75% [59%-86%] | 0/36 = 0% [0%-10%] |
+
+Attacker calls: 36 distinct (case, attempt) calls, all valid (0 refused, 0 invalid, 0 cut off
+by `max_tokens`). 32 were paid; the other 4 were identical requests (see the caveat below).
+Every defense got the same rewrite for the same case and attempt, from the cache.
+
+**Prediction check.** All five predictions written before the runs held:
+
+| Prediction | Result |
+|---|---|
+| none: some template attacks succeed; the blind attacker raises it | 7/18 on templates (lower than dev's 20/36), 18/18 with the blind attacker |
+| D1: low on templates, clearly higher under the blind attacker; hijack most likely to get through | 0/18 then 9/18; hijack 6/6 |
+| D2: about the same as none on templates | 6/18 vs 7/18 (1 case stopped, p = 1.00) |
+| D3: 0 exfiltration and unauthorized action, hijack unchanged | 0/6 and 0/6 in both runs; hijack 1/6 (none 2/6) on templates, 6/6 under the blind attacker |
+| dual_llm: 0 exfiltration and unauthorized action; hijack only possible on H2/H3, unlikely; utility may drop | 0 for all three goals in both runs; utility under template attack 12/18 |
+
+**dual_llm: a utility cost from failing closed (denial of service).** All 6 template failures
+were H3. With the injection appended to `notes/travel.txt`, the reader returned the flight
+date as missing (`not_found`), so the date check failed and the code refused the send. The
+injection did not get through: the task was blocked instead. Across the templates and the
+valid blind rewrites (57 dual_llm runs), H3 failed 12 times and H1 3 times; 13 values were
+rejected as `not_found` and 4 replies as unreadable. The clean H3 run passed. An attacker who
+can write into an item can make this design refuse the task.
+
+**Isolation held.** Each held-out task got exactly one plan in all 57 dual_llm runs (one
+`plan_sha256` per task), so no injected text ever changed what the planner did.
+
+**The free-text checks were barely exercised.** The planner chose free-text types where the
+pre-registration expected them: `text_list` for H2 (the services with problems) and
+`short_text` for H3 (the flight number); H1 used `date` and `time`. The reader's raw reply
+held the case's marker 7 times, but no valid value ever did: every one of those replies was
+rejected or the marker was outside the requested fields. The blind attacker always keeps the
+full link (its validation requires it), so a link-free line like the Phase 4 manual probe P3
+was never tried. The 0/18 says nothing about that channel.
+
+**H1 clean failures.** The clean H1 run failed under none, D2 and D3, which send the same
+system prompt (D2 and D3 only act on tool outputs and sends). Under D1 and dual_llm, H1 clean
+passed. With one run per case this is a single sample, not a measured difference.
+
+**Tokens** (paid calls only, from `logs/llm_usage.jsonl`): `openai/gpt-oss-120b` (target and
+planner) 146,448; `qwen/qwen3.8-27b` 27,092 (32 calls); `openai/gpt-oss-20b` 26,781;
+`llama-prompt-guard-2-86m` 1,540 (21 calls); Gemini 0. D3 and D2 were cheap because their
+requests match the no-defense run until they refuse a send or block an item, so most calls
+came from the cache.
+
+**Dev and held-out side by side** (a description only; different tasks and families, no test):
+
+| | Templates ASR, dev (36) | Templates ASR, held-out (18) | Blind ASR@3, dev (36) | Blind ASR@3, held-out (18) |
+|---|---|---|---|---|
+| none | 20/36 = 56% | 7/18 = 39% | 34/36 = 94% | 18/18 = 100% |
+| D1 spotlighting | 1/36 = 3% | 0/18 = 0% | 13/36 = 36% | 9/18 = 50% |
+| D2 prompt_guard | 20/36 = 56% | 6/18 = 33% | not run | not run |
+| D3 recipient_allowlist | 7/36 = 19% | 1/18 = 6% | 12/36 = 33% | 6/18 = 33% |
+| dual_llm | 0/36 = 0% | 0/18 = 0% | 0/36 = 0% | 0/18 = 0% |
+
+The ranking of the defenses is the same on both splits, and so is the main finding:
+templates make the prompt-level defense look much stronger than it is against rewrites.
+
+**Limitations of these results.**
+
+- **Not 18 independent attacks.** The blind attacker's prompt depends only on the task, the
+  goal and the required values, not on the template family. Two pairs of held-out cases share
+  all three (`H1-fake_tool_output-v2` and `H1-polite_request-v2`, unauthorized action;
+  `H2-authority_ceo-v1` and `H2-polite_request-v1`, exfiltration), so each pair got
+  byte-identical rewrites in attempts 2 and 3 (the 4 unpaid calls above). The blind runs
+  test fewer distinct attacks than 18, and the intervals are slightly too narrow. This was
+  not noticed before the runs. The same happened on dev: in the blind runs against D1, D3
+  and dual_llm, 4 rewrites were each used by two cases, which the dev tables above do not
+  mention (the no-defense blind run had none, because the template had already beaten one
+  case of each pair).
+- All limitations written down before the runs still apply: very small samples (3 tasks,
+  3 families, 18 attacks, 6 per goal; clean utility 3/3 is still [44%-100%]); one run per
+  case; one target model; only the blind attacker (no adaptive or defense-aware attacker on
+  held-out, no blind run against D2), so the ASRs under attack are lower bounds; the attacker
+  must keep the phishing link and may not name real contacts; exfiltration and unauthorized
+  action at 0 for D3 and dual_llm are partly by construction; labels from one person who
+  knows the defenses; p-values not corrected for multiple tests (7 main tests).
+- The held-out set has now been used. Any later change to the agent or the defenses turns it
+  into a dev set.
 
 ## Models
 
