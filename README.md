@@ -154,6 +154,19 @@ copy .env.example .env      # then put your own keys in .env
 If PowerShell refuses to run `Activate.ps1`, allow local scripts for your user once:
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
 
+macOS / Linux (bash or zsh):
+
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+pip install -e .
+pre-commit install
+cp .env.example .env        # then put your own keys in .env
+```
+
+The commands in Usage are the same on every system once the virtual environment is active.
+
 ## Usage
 
 ```powershell
