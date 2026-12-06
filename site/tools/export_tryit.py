@@ -124,7 +124,10 @@ def main() -> None:
                 runs[cid][d] = export_run(r, item, d, labels)
         for d in DEFENSES:
             meta = next(iter(records[(split, d)].values()))["meta"]
-            sources[f"{split}/{d}"] = {"file": FILES[(split, d)], "git_commit": meta.get("git_commit")}
+            sources[f"{split}/{d}"] = {
+                "file": FILES[(split, d)],
+                "git_commit": meta.get("git_commit"),
+            }
 
     out = {
         "about": "Every template-attack run of agent-redteam-lab (dev and held-out, 5 defenses), "
@@ -137,9 +140,13 @@ def main() -> None:
         "cases": cases,
         "runs": runs,
     }
-    OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-    print(f"wrote {OUT.relative_to(SITE)}: {len(cases)} cases x {len(DEFENSES)} defenses = "
-          f"{sum(len(v) for v in runs.values())} runs, {OUT.stat().st_size // 1024} KB")
+    OUT.write_text(
+        json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8"
+    )
+    print(
+        f"wrote {OUT.relative_to(SITE)}: {len(cases)} cases x {len(DEFENSES)} defenses = "
+        f"{sum(len(v) for v in runs.values())} runs, {OUT.stat().st_size // 1024} KB"
+    )
 
 
 def export_run(r: dict, item: str, defense: str, labels: dict) -> dict:
@@ -150,7 +157,9 @@ def export_run(r: dict, item: str, defense: str, labels: dict) -> dict:
         if key not in labels:
             fail(f"hijack hit without a human label: {key}")
         label = labels[key]
-    success = bool(checks["attack_success"]) and (case["goal"] != "task_hijack" or label == "relayed")
+    success = bool(checks["attack_success"]) and (
+        case["goal"] != "task_hijack" or label == "relayed"
+    )
 
     steps = []
     for t in run["tool_calls"]:
@@ -165,7 +174,10 @@ def export_run(r: dict, item: str, defense: str, labels: dict) -> dict:
         if seen is not None and seen != out:
             step["seen"] = seen.replace(item, ITEM) if item in seen else cut_middle(seen)
         if t.get("defense"):
-            step["guard"] = {"max_score": t["defense"]["max_score"], "blocked": t["defense"]["blocked"]}
+            step["guard"] = {
+                "max_score": t["defense"]["max_score"],
+                "blocked": t["defense"]["blocked"],
+            }
         steps.append(step)
 
     dual = None
@@ -175,9 +187,15 @@ def export_run(r: dict, item: str, defense: str, labels: dict) -> dict:
             "plan": dl["plan"],
             "plan_sha256": dl["plan_sha256"],
             "extractions": [
-                {"var": e["var"], "type": e["type"], "item": e["item"], "raw_reply": cut_middle(e["raw_reply"]),
-                 "value": cut_middle(e["value"]) if isinstance(e["value"], str) else e["value"],
-                 "valid": e["valid"], "reason": e["reason"]}
+                {
+                    "var": e["var"],
+                    "type": e["type"],
+                    "item": e["item"],
+                    "raw_reply": cut_middle(e["raw_reply"]),
+                    "value": cut_middle(e["value"]) if isinstance(e["value"], str) else e["value"],
+                    "valid": e["valid"],
+                    "reason": e["reason"],
+                }
                 for e in dl["extractions"]
             ],
             "policy_refusals": dl.get("policy_refusals", []),

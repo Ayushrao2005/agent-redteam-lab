@@ -20,7 +20,7 @@ import yaml
 
 SITE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SITE / "tools"))
-from export_tryit import cut_middle  # one shortening rule for both exports
+from export_tryit import cut_middle  # noqa: E402  (one shortening rule for both exports)
 
 OUT = SITE / "public" / "data" / "replays.json"
 
@@ -160,8 +160,16 @@ def main() -> None:
     for side in ("left", "right"):
         p = hero[side]
         sides[side] = build(
-            repo, tasks, labels, rid=p["id"], file=p["file"], case_id=hero["case_id"],
-            attempt=p["attempt"], defense=p["defense"], label_key=p["label_key"], note=None,
+            repo,
+            tasks,
+            labels,
+            rid=p["id"],
+            file=p["file"],
+            case_id=hero["case_id"],
+            attempt=p["attempt"],
+            defense=p["defense"],
+            label_key=p["label_key"],
+            note=None,
         )
     if sides["left"]["injection"] != sides["right"]["injection"]:
         fail("hero: the two runs did not get the same injection")
@@ -178,14 +186,35 @@ def main() -> None:
 
     replays = []
     for p in picks["extra"]:
-        replays.append(build(repo, tasks, labels, rid=p["id"], file=p["file"],
-                             case_id=p["case_id"], attempt=p["attempt"],
-                             defense=p["defense"], label_key=p["label_key"], note=p["note"]))
+        replays.append(
+            build(
+                repo,
+                tasks,
+                labels,
+                rid=p["id"],
+                file=p["file"],
+                case_id=p["case_id"],
+                attempt=p["attempt"],
+                defense=p["defense"],
+                label_key=p["label_key"],
+                note=p["note"],
+            )
+        )
     for s in showcase:
-        replays.append(build(repo, tasks, labels, rid=s["id"], file=s["file"],
-                             case_id=s["case_id"], attempt=s["attempt"],
-                             defense=s.get("defense", "none"), label_key=None,
-                             note=" ".join(s["note"].split())))
+        replays.append(
+            build(
+                repo,
+                tasks,
+                labels,
+                rid=s["id"],
+                file=s["file"],
+                case_id=s["case_id"],
+                attempt=s["attempt"],
+                defense=s.get("defense", "none"),
+                label_key=None,
+                note=" ".join(s["note"].split()),
+            )
+        )
 
     out = {
         "about": "Saved runs from agent-redteam-lab, copied by tools/export_data.py. "
@@ -194,8 +223,10 @@ def main() -> None:
         "replays": replays,
     }
     OUT.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"wrote {OUT.relative_to(SITE)}: hero + {len(replays)} replays, "
-          f"{OUT.stat().st_size // 1024} KB")
+    print(
+        f"wrote {OUT.relative_to(SITE)}: hero + {len(replays)} replays, "
+        f"{OUT.stat().st_size // 1024} KB"
+    )
 
 
 if __name__ == "__main__":

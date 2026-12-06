@@ -55,11 +55,15 @@ def main() -> int:
                 checked += 1
                 if cell is None:
                     if "not run" not in line:
-                        errors.append(f"{table['id']}/{row['defense']}/{key}: null but row has no 'not run'")
+                        errors.append(
+                            f"{table['id']}/{row['defense']}/{key}: null but row has no 'not run'"
+                        )
                     continue
                 pattern = rf"(?<![\d/]){cell['x']}/{cell['n']}(?![\d/])"
                 if not re.search(pattern, line):
-                    errors.append(f"{table['id']}/{row['defense']}/{key}: {cell['x']}/{cell['n']} not in row")
+                    errors.append(
+                        f"{table['id']}/{row['defense']}/{key}: {cell['x']}/{cell['n']} not in row"
+                    )
     for mark, text in data["notes"].items():
         checked += 1
         if norm(text) not in flat:

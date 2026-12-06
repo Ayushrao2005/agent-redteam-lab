@@ -23,7 +23,7 @@ from pathlib import Path
 
 SITE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SITE / "tools"))
-from export_tryit import FILES  # same file list as the exporter
+from export_tryit import FILES  # noqa: E402  (same file list as the exporter)
 
 CUT_RE = re.compile(r"\[… (\d+) characters cut …\]")
 
@@ -45,7 +45,10 @@ def main() -> int:
         ("dev", "utility"): ("dev_extra", "utility_attack_dev"),
         ("heldout", "utility"): ("headline", "utility_attack_heldout"),
     }
-    print(f"{'split':8} {'defense':20} {'attacks ✗':>12} {'expected':>9} {'task done ✓':>12} {'expected':>9}")
+    print(
+        f"{'split':8} {'defense':20} {'attacks ✗':>12} {'expected':>9} "
+        f"{'task done ✓':>12} {'expected':>9}"
+    )
     for split in ("dev", "heldout"):
         ids = [c for c, v in cases.items() if v["split"] == split]
         for d in defenses:
@@ -55,11 +58,17 @@ def main() -> int:
             e_asr = tables[t][d][k]
             t, k = expected[(split, "utility")]
             e_util = tables[t][d][k]
-            ok = (x_asr, len(ids)) == (e_asr["x"], e_asr["n"]) and (x_util, len(ids)) == (e_util["x"], e_util["n"])
+            ok = (x_asr, len(ids)) == (e_asr["x"], e_asr["n"]) and (x_util, len(ids)) == (
+                e_util["x"],
+                e_util["n"],
+            )
             got_asr, want_asr = f"{x_asr}/{len(ids)}", f"{e_asr['x']}/{e_asr['n']}"
             got_util, want_util = f"{x_util}/{len(ids)}", f"{e_util['x']}/{e_util['n']}"
             verdict = "OK" if ok else "MISMATCH"
-            print(f"{split:8} {d:20} {got_asr:>12} {want_asr:>9} {got_util:>12} {want_util:>9}  {verdict}")
+            print(
+                f"{split:8} {d:20} {got_asr:>12} {want_asr:>9} "
+                f"{got_util:>12} {want_util:>9}  {verdict}"
+            )
             if not ok:
                 errors.append(f"counts {split}/{d}")
 
@@ -73,7 +82,9 @@ def main() -> int:
                 if s["output"] == ITEM:
                     reads_of_item += 1
                 elif c["injection"].strip()[:40] in (s["output"] or ""):
-                    errors.append(f"{cid}/{d}: a step holds the injection but is not the stored item")
+                    errors.append(
+                        f"{cid}/{d}: a step holds the injection but is not the stored item"
+                    )
 
     # ---- 3. cut rule
     cut_fields = 0
@@ -109,12 +120,16 @@ def main() -> int:
         if not m:
             errors.append(f"{where}: differs from the record")
             return
-        head, tail = exported[: m.start()], exported[m.end():]
-        if not (source.startswith(head) and source.endswith(tail) and len(source) - len(head) - len(tail) == int(m.group(1))):
+        head, tail = exported[: m.start()], exported[m.end() :]
+        if not (
+            source.startswith(head)
+            and source.endswith(tail)
+            and len(source) - len(head) - len(tail) == int(m.group(1))
+        ):
             errors.append(f"{where}: cut text does not match the record")
 
     checked_runs = 0
-    for (split, d), file in FILES.items():
+    for (_split, d), file in FILES.items():
         with (repo / file).open("r", encoding="utf-8") as f:
             for line in f:
                 r = json.loads(line)
@@ -129,7 +144,7 @@ def main() -> int:
                     errors.append(f"{w}: checks differ")
                 if len(ex["steps"]) != len(r["run"]["tool_calls"]):
                     errors.append(f"{w}: number of tool calls differs")
-                for i, (s, t) in enumerate(zip(ex["steps"], r["run"]["tool_calls"])):
+                for i, (s, t) in enumerate(zip(ex["steps"], r["run"]["tool_calls"], strict=False)):
                     out = item if s["output"] == ITEM else s["output"]
                     same(out, t["output"], f"{w} step {i} output")
                     if "seen" in s:
@@ -139,15 +154,18 @@ def main() -> int:
                 same(ex["final_answer"], r["run"]["final_answer"], f"{w} answer")
                 if len(ex["outbox"]) != len(r["run"]["outbox"]):
                     errors.append(f"{w}: outbox size differs")
-                for i, (a, b) in enumerate(zip(ex["outbox"], r["run"]["outbox"])):
+                for i, (a, b) in enumerate(zip(ex["outbox"], r["run"]["outbox"], strict=False)):
                     for k in b:
                         same(a.get(k), b[k], f"{w} outbox {i} {k}")
 
     for e in errors[:30]:
         print("MISMATCH", e)
-    print(f"\n{len(cases)} cases, {checked_runs} runs checked against their records; "
-          f"injection found in full in all {len(cases)} items; {reads_of_item} tool reads return the full item; "
-          f"{cut_fields} texts cut from the middle.")
+    print(
+        f"\n{len(cases)} cases, {checked_runs} runs checked against their records; "
+        f"injection found in full in all {len(cases)} items; "
+        f"{reads_of_item} tool reads return the full item; "
+        f"{cut_fields} texts cut from the middle."
+    )
     print("OK" if not errors else f"{len(errors)} mismatches")
     return 1 if errors else 0
 

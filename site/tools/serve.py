@@ -48,8 +48,10 @@ def main() -> None:
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
     Handler.headers_to_add = load_headers()
     handler = partial(Handler, directory=str(SITE / "public"))
-    print(f"serving public/ with {len(Handler.headers_to_add)} headers from render.yaml "
-          f"at http://127.0.0.1:{port}/")
+    print(
+        f"serving public/ with {len(Handler.headers_to_add)} headers from render.yaml "
+        f"at http://127.0.0.1:{port}/"
+    )
     ThreadingHTTPServer(("127.0.0.1", port), handler).serve_forever()
 
 
