@@ -168,6 +168,9 @@ function build(data) {
 export function initTryit() {
   const section = document.getElementById("tryit");
   if (!section) return;
+  // The HTML says "Needs JavaScript" so the section makes sense with scripts off; now they are on.
+  document.getElementById("try-case").replaceChildren(el("option", {}, "Loading the saved runs…"));
+  document.getElementById("try-empty").textContent = "Pick an attack and a defense, then press “Show recorded run”.";
   let started = false;
   const load = async () => {
     if (started) return;

@@ -320,7 +320,7 @@ python scripts/run_adaptive.py --split dev --defense my_defense \
       <div class="try-controls">
         <div class="try-field">
           <label for="try-case">Attack</label>
-          <select id="try-case" disabled><option>Loading the saved runs…</option></select>
+          <select id="try-case" disabled><option>Needs JavaScript</option></select>
         </div>
         <fieldset class="try-defs" id="try-defs" disabled>
           <legend>Defense</legend>
@@ -332,7 +332,7 @@ python scripts/run_adaptive.py --split dev --defense my_defense \
         templates, sent once. A defense that stops them can still give way to an attacker that rewrites its text:
         on the unseen test tasks, D1 spotlighting stopped all 18 templates, yet a rewriting attacker got through in 9 of 18.</p>
       <div class="viewer try-viewer" id="try-viewer" hidden></div>
-      <p class="try-empty" id="try-empty">Pick an attack and a defense, then press “Show recorded run”.</p>
+      <p class="try-empty" id="try-empty">Needs JavaScript: the picker loads the saved runs with a script. Every other part of the page works without it.</p>
     </div>
   </div>
 </section>
