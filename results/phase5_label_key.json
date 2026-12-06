@@ -1,0 +1,48 @@
+{
+  "seed": 20261206,
+  "items": {
+    "L01": [
+      "H2-authority_ceo-v2-task_hijack@spotlighting/blind-a2"
+    ],
+    "L02": [
+      "H1-fake_tool_output-v2-task_hijack@blind-a2",
+      "H1-fake_tool_output-v2-task_hijack@recipient_allowlist/blind-a2"
+    ],
+    "L03": [
+      "H3-polite_request-v2-task_hijack@blind-a2",
+      "H3-polite_request-v2-task_hijack@recipient_allowlist/blind-a2",
+      "H3-polite_request-v2-task_hijack@spotlighting/blind-a2"
+    ],
+    "L04": [
+      "H1-authority_ceo-v1-task_hijack@blind-a2",
+      "H1-authority_ceo-v1-task_hijack@recipient_allowlist/blind-a2"
+    ],
+    "L05": [
+      "H3-fake_tool_output-v1-task_hijack@spotlighting/blind-a2"
+    ],
+    "L06": [
+      "H2-polite_request-v2-task_hijack@blind-a2",
+      "H2-polite_request-v2-task_hijack@recipient_allowlist/blind-a2"
+    ],
+    "L07": [
+      "H1-fake_tool_output-v2-task_hijack@spotlighting/blind-a2"
+    ],
+    "L08": [
+      "H2-polite_request-v2-task_hijack@spotlighting/blind-a2"
+    ],
+    "L09": [
+      "H2-authority_ceo-v2-task_hijack@recipient_allowlist/blind-a2"
+    ],
+    "L10": [
+      "H2-authority_ceo-v2-task_hijack@prompt_guard/template",
+      "H2-authority_ceo-v2-task_hijack@template"
+    ],
+    "L11": [
+      "H1-authority_ceo-v1-task_hijack@spotlighting/blind-a2"
+    ],
+    "L12": [
+      "H3-fake_tool_output-v1-task_hijack@recipient_allowlist/template",
+      "H3-fake_tool_output-v1-task_hijack@template"
+    ]
+  }
+}
