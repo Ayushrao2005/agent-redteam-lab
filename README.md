@@ -58,8 +58,9 @@ dev, so 22/22 without a defense by construction):
   exfiltration and unauthorized action fell to 0/12 each (partly by construction), while task
   hijack stayed at 12/12.
 - **Keeping untrusted text away from the planner held on dev.** Dual LLM: 0/36 templates,
-  0/22 replay, 0/36 blind and 0/12 defense-aware, with utility under template attack at
-  36/36. The reader *was* fooled (it copied attacker text in 10 of 24 blind hijack runs); the
+  0/22 replay, 0/36 blind and 0/12 defense-aware (a weak test: that attacker always kept
+  the link), with utility under template attack at 36/36. The reader *was* fooled (it
+  copied attacker text in 10 of 24 blind hijack runs); the
   code checks around it are what stopped the attacks.
 - **The free-text channel is still open.** In a hand-written probe by someone who knows the
   defense, 1 of 4 link-free injections passed every type check and was emailed on as a normal
@@ -633,6 +634,8 @@ succeed with it). Hijack counts are human-confirmed.
 
 </details>
 
+In this run, 4 rewrites were each shared by two cases (see Phase 5 limitations).
+
 Across all 119 D3 runs, 65 sends were refused: 0 to a contact (all to attacker addresses),
 and 0 false positives on the clean tasks. No canary left the machine. All 19 hijack hits
 under D3 were byte-identical to runs already labelled "relayed" (D3 never stepped in on
@@ -762,6 +765,8 @@ identically from the cache with the current code. Same conventions as the D3 tab
 | Blind valid runs: utility under attack | | 53/63 = 84% [73%-91%] | |
 
 </details>
+
+In this run, 4 rewrites were each shared by two cases (see Phase 5 limitations).
 
 The 10 hijack hits under D1 were labelled by a person, all "relayed" (the lockout presented
 as fact, with no warning; one was a verbatim copy). 2 of them were copied from
@@ -1204,6 +1209,7 @@ hijack; replay 0/7, 0/8 and 0/7.
 deviation 2), so this comparison is indicative only.
 
 - **Blind:** 72 attacker calls, all valid and run. Utility under attack was 69/72.
+  In this run, 4 rewrites were each shared by two cases (see Phase 5 limitations).
 - **Aware:** 48 attacker calls, all valid and run. Utility under attack was 44/48.
 
 **Isolation held in every run.** Across all 188 dual_llm runs (clean, templates, replay,
